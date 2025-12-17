@@ -5,13 +5,14 @@ import { Router } from '@angular/router';
 import { PromotionService } from '../../services/promotion.service';
 import { AnalyticsService } from '../../services/analytics.service';
 import { AuthService } from '../../services/auth.service';
+import { PageLayoutService } from '../../services/page-layout.service';
 import { Promotion } from '../../models/promotion.model';
 import { AdminSubnavComponent } from '../../components/admin-subnav.component';
+import { ColorPickerAlphaComponent } from '../../components/editor/color-picker-alpha.component';
 
 @Component({
   selector: 'app-promotion-admin',
-  standalone: true,
-  imports: [CommonModule, FormsModule, AdminSubnavComponent],
+  imports: [CommonModule, FormsModule, AdminSubnavComponent, ColorPickerAlphaComponent],
   templateUrl: './promotion-admin.component.html',
   styleUrl: './promotion-admin.component.scss'
 })
@@ -19,6 +20,7 @@ export class PromotionAdminComponent implements OnInit {
   private promotionService = inject(PromotionService);
   private analyticsService = inject(AnalyticsService);
   private authService = inject(AuthService);
+  private pageLayoutService = inject(PageLayoutService);
   private router = inject(Router);
 
   promotions = signal<Promotion[]>([]);
@@ -26,6 +28,7 @@ export class PromotionAdminComponent implements OnInit {
   errorMessage = signal<string | null>(null);
   successMessage = signal<string | null>(null);
   editingPromotion = signal<Promotion | null>(null);
+  availablePackages = signal<Array<{id: string, name: string}>>([]);
 
   // Form model
   formData = signal({
@@ -35,7 +38,7 @@ export class PromotionAdminComponent implements OnInit {
     discountValue: 0,
     isActive: true,
     isSiteWide: true,
-    targetPackageIds: [] as number[],
+    targetPackageIds: [] as string[],
     startDate: this.formatDateForInput(new Date()),
     endDate: this.formatDateForInput(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)), // 1 week from now
     showBanner: true,
@@ -44,19 +47,22 @@ export class PromotionAdminComponent implements OnInit {
     bannerTextColor: '#ffffff'
   });
 
-  // Available packages for targeting
-  availablePackages = [
-    { id: 1, name: 'Mini Session' },
-    { id: 2, name: 'Seniors' },
-    { id: 3, name: 'Essential' },
-    { id: 4, name: 'Premium' },
-    { id: 5, name: 'Commercial' },
-    { id: 6, name: 'Event Coverage' }
-  ];
-
   ngOnInit() {
     this.analyticsService.trackCustomEvent('admin_page_view', { page: 'promotion_admin' });
     this.loadPromotions();
+    this.loadAvailablePackages();
+  }
+
+  loadAvailablePackages() {
+    this.pageLayoutService.getAllPricingPackages().subscribe({
+      next: (packages) => {
+        this.availablePackages.set(packages);
+      },
+      error: (error) => {
+        console.error('Error loading packages:', error);
+        this.showError('Failed to load available packages');
+      }
+    });
   }
 
   loadPromotions() {
@@ -242,7 +248,7 @@ export class PromotionAdminComponent implements OnInit {
     return true;
   }
 
-  togglePackageSelection(packageId: number) {
+  togglePackageSelection(packageId: string) {
     const currentIds = this.formData().targetPackageIds;
     const updatedIds = currentIds.includes(packageId)
       ? currentIds.filter(id => id !== packageId)
@@ -251,7 +257,7 @@ export class PromotionAdminComponent implements OnInit {
     this.formData.update(data => ({ ...data, targetPackageIds: updatedIds }));
   }
 
-  isPackageSelected(packageId: number): boolean {
+  isPackageSelected(packageId: string): boolean {
     return this.formData().targetPackageIds.includes(packageId);
   }
 

@@ -1,0 +1,17 @@
+<div class="process-steps-block" [class]="layoutClass">
+  @if (config.heading) {
+    <h2 class="steps-heading">{{ config.heading }}</h2>
+  }
+
+  <div class="process-steps">
+    @for (step of sortedSteps; track step.id) {
+      <div class="step">
+        <div class="step-number">{{ step.number }}</div>
+        <div class="step-content">
+          <h4>{{ step.title }}</h4>
+          <p>{{ step.description }}</p>
+        </div>
+      </div>
+    }
+  </div>
+</div>

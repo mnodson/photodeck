@@ -1,0 +1,60 @@
+<section class="hero-block" [class]="heightClass + ' ' + alignmentClass + ' ' + paddingTopClass + ' ' + paddingBottomClass + ' ' + marginTopClass + ' ' + marginBottomClass">
+  <!-- Background Image with Overlay -->
+  @if (getBackgroundImageUrl()) {
+    <div class="hero-background">
+      <img
+        [src]="getBackgroundImageUrl()"
+        [alt]="config.title"
+        class="hero-background-image"
+        (error)="onImageError($event)">
+      <div class="hero-overlay" [style.opacity]="overlayOpacity"></div>
+    </div>
+  }
+
+  <!-- Hero Content -->
+  <div class="hero-content">
+    <div class="container">
+      <!-- Logo -->
+      @if (getLogoUrl()) {
+        <div class="hero-logo">
+          <img
+            [src]="getLogoUrl()"
+            alt="Logo"
+            class="hero-logo-image"
+            (error)="onImageError($event)">
+        </div>
+      }
+
+      <!-- Title -->
+      <h1 class="hero-title">{{ config.title }}</h1>
+
+      <!-- Subtitle -->
+      @if (config.subtitle) {
+        <p class="hero-subtitle">{{ config.subtitle }}</p>
+      }
+
+      <!-- CTA Buttons -->
+      @if (config.buttons && config.buttons.length > 0) {
+        <div class="hero-buttons">
+          @for (button of config.buttons; track button.id) {
+            @if (button.url.startsWith('http') || button.openInNewTab) {
+              <a
+                [href]="button.url"
+                [target]="button.openInNewTab ? '_blank' : '_self'"
+                [rel]="button.openInNewTab ? 'noopener noreferrer' : ''"
+                [class]="'btn btn-' + button.style">
+                {{ button.text }}
+              </a>
+            } @else {
+              <a
+                [routerLink]="button.url"
+                [class]="'btn btn-' + button.style">
+                {{ button.text }}
+              </a>
+            }
+          }
+        </div>
+      }
+    </div>
+  </div>
+</section>

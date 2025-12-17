@@ -29,6 +29,7 @@ export const environment: Environment = {
   // Admin access control - only these email addresses can access the admin panel
   allowedAdminEmails: [
     'mark.nodson@gmail.com' // Mark
-    ,'barnthson@gmail.com' // Laura
+    , 'barnthson@gmail.com' // Laura
+    , 'donna.nodson@gmail.com' // Donna
   ]
 };

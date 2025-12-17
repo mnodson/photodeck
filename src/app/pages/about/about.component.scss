@@ -49,7 +49,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #b8a9d1;
+        color: var(--text-muted);
         font-size: 1.1rem;
       }
     }
@@ -58,9 +58,9 @@
       h1 {
         font-size: 3rem;
         font-weight: 200;
-        color: #e6d7ff;
+        color: var(--light-purple);
         margin-bottom: 0.5rem;
-        background: linear-gradient(135deg, #e6d7ff, #c084fc);
+        background: var(--gradient-text);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
@@ -68,21 +68,21 @@
 
       h2 {
         font-size: 1.5rem;
-        color: #c084fc;
+        color: var(--primary-purple);
         margin-bottom: 2rem;
         font-weight: 300;
       }
 
       .intro {
         font-size: 1.2rem;
-        color: #e6d7ff;
+        color: var(--light-purple);
         margin-bottom: 1.5rem;
         font-weight: 300;
         line-height: 1.6;
       }
 
       p {
-        color: #b8a9d1;
+        color: var(--text-muted);
         line-height: 1.7;
         margin-bottom: 1.5rem;
         font-weight: 300;
@@ -92,7 +92,7 @@
         margin-top: 2rem;
 
         h3 {
-          color: #e6d7ff;
+          color: var(--light-purple);
           font-size: 1.3rem;
           margin-bottom: 1rem;
           font-weight: 300;
@@ -103,7 +103,7 @@
           padding: 0;
 
           li {
-            color: #b8a9d1;
+            color: var(--text-muted);
             padding: 0.5rem 0;
             position: relative;
             padding-left: 1.5rem;
@@ -112,7 +112,7 @@
               content: '✓';
               position: absolute;
               left: 0;
-              color: #c084fc;
+              color: var(--primary-purple);
               font-weight: bold;
             }
           }
@@ -144,7 +144,7 @@
     text-align: center;
     font-size: 2.5rem;
     font-weight: 200;
-    color: #e6d7ff;
+    color: var(--light-purple);
     margin-bottom: 3rem;
   }
 }
@@ -172,14 +172,14 @@
       }
 
       h3 {
-        color: #e6d7ff;
+        color: var(--light-purple);
         font-size: 1.4rem;
         margin-bottom: 1rem;
         font-weight: 300;
       }
 
       p {
-        color: #b8a9d1;
+        color: var(--text-muted);
         line-height: 1.6;
         font-weight: 300;
       }
@@ -196,7 +196,7 @@
 
     .approach-text {
       h3 {
-        color: #e6d7ff;
+        color: var(--light-purple);
         font-size: 1.8rem;
         margin-bottom: 2rem;
         font-weight: 300;
@@ -209,14 +209,14 @@
           border-left: 2px solid rgba(192, 132, 252, 0.3);
 
           h4 {
-            color: #c084fc;
+            color: var(--primary-purple);
             font-size: 1.2rem;
             margin-bottom: 0.5rem;
             font-weight: 400;
           }
 
           p {
-            color: #b8a9d1;
+            color: var(--text-muted);
             line-height: 1.6;
             font-weight: 300;
           }
@@ -256,7 +256,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #b8a9d1;
+        color: var(--text-muted);
         font-size: 1.1rem;
       }
     }
@@ -282,13 +282,13 @@
   h2 {
     font-size: 2.5rem;
     font-weight: 200;
-    color: #e6d7ff;
+    color: var(--light-purple);
     margin-bottom: 1rem;
   }
 
   p {
     font-size: 1.2rem;
-    color: #b8a9d1;
+    color: var(--text-muted);
     margin-bottom: 2rem;
     font-weight: 300;
   }
@@ -315,7 +315,7 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #c084fc, #8b5cf6);
+  background: var(--gradient-primary);
   color: white;
 
   &:hover {
@@ -326,11 +326,11 @@
 
 .btn-secondary {
   background: transparent;
-  color: #e6d7ff;
-  border: 2px solid #e6d7ff;
+  color: var(--light-purple);
+  border: 2px solid var(--light-purple);
 
   &:hover {
-    background: #e6d7ff;
-    color: #1e1428;
+    background: var(--light-purple);
+    color: var(--dark-surface);
   }
 }

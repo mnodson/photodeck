@@ -1,0 +1,9 @@
+<div class="grid-block" [style]="gridStyles">
+  @for (child of config.children; track child.block.id) {
+    @if (isAllowedChildBlock(child)) {
+      <div class="grid-child" [style]="getChildStyles(child)">
+        <app-block-renderer [block]="child.block" />
+      </div>
+    }
+  }
+</div>

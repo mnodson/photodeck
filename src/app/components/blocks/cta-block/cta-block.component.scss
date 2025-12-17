@@ -1,0 +1,198 @@
+.cta-block {
+  position: relative;
+  padding: 6rem 2rem;
+  width: 100%;
+  overflow: hidden;
+
+  .cta-background {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+
+    .cta-background-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+
+    .cta-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(15, 10, 25, 0.85), rgba(30, 20, 40, 0.85));
+    }
+  }
+
+  .cta-content {
+    position: relative;
+    z-index: 1;
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .cta-heading {
+      font-size: 3rem;
+      font-weight: 200;
+      color: var(--light-purple);
+      margin-bottom: 1.5rem;
+      line-height: 1.2;
+      background: var(--gradient-text);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .cta-message {
+      font-size: 1.3rem;
+      color: var(--text-muted);
+      margin-bottom: 3rem;
+      font-weight: 300;
+      line-height: 1.6;
+    }
+
+    .cta-buttons {
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+
+      .btn {
+        padding: 1.2rem 3rem;
+        font-size: 1.1rem;
+        font-weight: 500;
+        text-decoration: none;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+        cursor: pointer;
+        display: inline-block;
+        letter-spacing: 0.5px;
+
+        &.btn-primary {
+          background: var(--gradient-primary);
+          color: white;
+          border: none;
+
+          &:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(192, 132, 252, 0.5);
+          }
+        }
+
+        &.btn-secondary {
+          background: transparent;
+          color: var(--light-purple);
+          border: 2px solid var(--primary-purple);
+
+          &:hover {
+            background: rgba(192, 132, 252, 0.15);
+            border-color: var(--light-purple);
+            transform: translateY(-2px);
+          }
+        }
+      }
+    }
+  }
+
+  // Background style variations
+  &.bg-solid {
+    background: rgba(30, 20, 40, 0.6);
+    border-top: 1px solid rgba(192, 132, 252, 0.2);
+    border-bottom: 1px solid rgba(192, 132, 252, 0.2);
+  }
+
+  &.bg-gradient {
+    background: linear-gradient(
+      135deg,
+      rgba(192, 132, 252, 0.15),
+      rgba(139, 92, 246, 0.15)
+    );
+    border-top: 1px solid rgba(192, 132, 252, 0.3);
+    border-bottom: 1px solid rgba(192, 132, 252, 0.3);
+  }
+
+  &.bg-image {
+    // Background image styles handled by .cta-background
+  }
+
+  // Text alignment
+  &.text-left {
+    .cta-heading,
+    .cta-message {
+      text-align: left;
+    }
+
+    .cta-buttons {
+      justify-content: flex-start;
+    }
+  }
+
+  &.text-center {
+    .cta-heading,
+    .cta-message {
+      text-align: center;
+    }
+
+    .cta-buttons {
+      justify-content: center;
+    }
+  }
+
+  &.text-right {
+    .cta-heading,
+    .cta-message {
+      text-align: right;
+    }
+
+    .cta-buttons {
+      justify-content: flex-end;
+    }
+  }
+
+  // Responsive design
+  @media (max-width: 768px) {
+    padding: 4rem 1.5rem;
+
+    .cta-content {
+      .cta-heading {
+        font-size: 2.2rem;
+        margin-bottom: 1rem;
+      }
+
+      .cta-message {
+        font-size: 1.1rem;
+        margin-bottom: 2rem;
+      }
+
+      .cta-buttons {
+        gap: 1rem;
+        flex-direction: column;
+
+        .btn {
+          width: 100%;
+          text-align: center;
+          padding: 1rem 2rem;
+        }
+      }
+    }
+
+    // Force center alignment on mobile
+    &.text-left,
+    &.text-right {
+      .cta-heading,
+      .cta-message {
+        text-align: center;
+      }
+
+      .cta-buttons {
+        justify-content: center;
+      }
+    }
+  }
+}

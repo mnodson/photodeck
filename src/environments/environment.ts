@@ -5,7 +5,7 @@ export const environment: Environment = {
   production: false,
   // Local development: serve images from local HTTP server
   // Run: python3 -m http.server 8080 in your images directory
-  imageBaseUrl: 'http://localhost:8080',
+  imageBaseUrl: 'https://mnodson.github.io/recreate-studio-images',
 
   // Firebase configuration for development
   // Replace these values with your Firebase project credentials
@@ -28,12 +28,13 @@ export const environment: Environment = {
     owner: 'mnodson',
     repo: 'recreate-studio-images',
     branch: 'main',
-    token: '' // Replace with your GitHub PAT for local development
+    token: 'YOUR_GITHUB_PAT_HERE' // Replace with your GitHub PAT for local development
   },
 
   // Admin access control - only these email addresses can access the admin panel
   allowedAdminEmails: [
     'mark.nodson@gmail.com' // Mark
     ,'barnthson@gmail.com' // Laura
+    ,'donna.nodson@gmail.com' // Donna
   ]
 };

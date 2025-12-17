@@ -122,18 +122,28 @@
       @if (!formData().isSiteWide) {
         <div class="form-group">
           <label>Target Packages *</label>
-          <div class="package-selection">
-            @for (pkg of availablePackages; track pkg.id) {
-              <label class="checkbox-label package-checkbox">
-                <input
-                  type="checkbox"
-                  [checked]="isPackageSelected(pkg.id)"
-                  (change)="togglePackageSelection(pkg.id)"
-                />
-                <span>{{ pkg.name }}</span>
-              </label>
-            }
-          </div>
+          @if (availablePackages().length === 0) {
+            <div class="no-packages-message">
+              <p>No pricing packages found.</p>
+              <small>
+                Create pricing card blocks on your pages first, or if you have existing pricing cards,
+                make sure to set a Package ID in the block settings. Check the browser console for details.
+              </small>
+            </div>
+          } @else {
+            <div class="package-selection">
+              @for (pkg of availablePackages(); track pkg.id) {
+                <label class="checkbox-label package-checkbox">
+                  <input
+                    type="checkbox"
+                    [checked]="isPackageSelected(pkg.id)"
+                    (change)="togglePackageSelection(pkg.id)"
+                  />
+                  <span>{{ pkg.name }} (ID: {{ pkg.id }})</span>
+                </label>
+              }
+            </div>
+          }
         </div>
       }
 
@@ -163,26 +173,24 @@
             />
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="bannerBackgroundColor">Background Color</label>
-              <input
-                type="color"
-                id="bannerBackgroundColor"
-                [value]="formData().bannerBackgroundColor"
-                (input)="updateFormField('bannerBackgroundColor', $any($event.target).value)"
-              />
-            </div>
+          <div class="form-row color-row">
+            <app-color-picker-alpha
+              [value]="formData().bannerBackgroundColor"
+              [label]="'Background Color'"
+              [defaultColor]="'#8b5cf6'"
+              [helpText]="''"
+              [clearable]="false"
+              (valueChange)="updateFormField('bannerBackgroundColor', $event || '#8b5cf6')">
+            </app-color-picker-alpha>
 
-            <div class="form-group">
-              <label for="bannerTextColor">Text Color</label>
-              <input
-                type="color"
-                id="bannerTextColor"
-                [value]="formData().bannerTextColor"
-                (input)="updateFormField('bannerTextColor', $any($event.target).value)"
-              />
-            </div>
+            <app-color-picker-alpha
+              [value]="formData().bannerTextColor"
+              [label]="'Text Color'"
+              [defaultColor]="'#ffffff'"
+              [helpText]="''"
+              [clearable]="false"
+              (valueChange)="updateFormField('bannerTextColor', $event || '#ffffff')">
+            </app-color-picker-alpha>
           </div>
 
           <!-- Banner Preview -->

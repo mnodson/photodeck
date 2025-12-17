@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Firebase Storage Security Rules
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Assets folder - used for site assets (images, videos, documents)
+    // - Authenticated users (admins) can upload and manage assets
+    // - Public read access to allow assets to be displayed on the website
+    match /assets/{allPaths=**} {
+      // Anyone can read assets (needed for public display)
+      allow read: if true;
+
+      // Only authenticated users can write (upload/update/delete)
+      allow write: if isAuthenticated();
+    }
+
+    // Personal galleries folder - used for client gallery images
+    // - Authenticated users (admins) can upload and manage gallery images
+    // - Public read access to allow gallery images to be displayed
+    match /personal-galleries/{allPaths=**} {
+      // Anyone can read gallery images
+      allow read: if true;
+
+      // Only authenticated users can write
+      allow write: if isAuthenticated();
+    }
+
+    // Default deny for all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

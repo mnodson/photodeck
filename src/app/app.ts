@@ -28,7 +28,9 @@ export class App {
       )
     ).subscribe(event => {
       if (event instanceof NavigationStart) {
-        this.shutterActive.set(true);
+        // Only activate shutter for public pages (not admin or shared gallery)
+        const shouldShowShutter = !this.isAdminRoute(event.url) && !event.url.includes('/gallery/shared/');
+        this.shutterActive.set(shouldShowShutter);
       } else {
         // Delay removing the active state to let animation complete
         setTimeout(() => this.shutterActive.set(false), 600);
@@ -39,11 +41,31 @@ export class App {
         const isSharedGallery = event.url.includes('/gallery/shared/');
         this.showNavigation.set(!isSharedGallery);
 
-        // Don't show shutter animation for shared galleries
-        if (isSharedGallery) {
+        // Don't show shutter animation for shared galleries or admin routes
+        if (isSharedGallery || this.isAdminRoute(event.url)) {
           this.shutterActive.set(false);
         }
       }
     });
+  }
+
+  /**
+   * Check if a URL is an admin route (should not show shutter animation)
+   */
+  private isAdminRoute(url: string): boolean {
+    const adminRoutes = [
+      '/page-management',
+      '/page-editor',
+      '/asset-library',
+      '/analytics-dashboard',
+      '/gallery-admin',
+      '/portfolio-admin',
+      '/message-center',
+      '/promotion-admin',
+      '/tenant-settings',
+      '/super-admin'
+    ];
+
+    return adminRoutes.some(route => url.startsWith(route));
   }
 }

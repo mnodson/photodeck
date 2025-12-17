@@ -1,0 +1,1268 @@
+<div class="page-editor-container">
+  <!-- Loading State -->
+  @if (loading()) {
+    <div class="editor-loading">
+      <div class="spinner"></div>
+      <p>Loading page editor...</p>
+    </div>
+  }
+
+  <!-- Error State -->
+  @else if (error()) {
+    <div class="editor-error">
+      <h1>Error</h1>
+      <p>{{ error() }}</p>
+      <button class="btn-primary" (click)="goBack()">Go Back</button>
+    </div>
+  }
+
+  <!-- Editor Interface -->
+  @else if (pageLayout()) {
+    <!-- Top Bar -->
+    <div class="editor-topbar">
+      <div class="topbar-left">
+        <button class="btn-back" (click)="goBack()">
+          ← Back
+        </button>
+        <h1 class="page-title">{{ pageLayout()?.pageTitle || 'Untitled Page' }}</h1>
+
+        <!-- Status Indicator -->
+        <div class="status-container">
+          @if (saveStatus() === 'unsaved' || hasUnsavedChanges()) {
+            <span class="status-badge unsaved">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="12" cy="12" r="10"></circle>
+              </svg>
+              Unsaved Changes
+            </span>
+          } @else if (saveStatus() === 'saving') {
+            <span class="status-badge saving">
+              <div class="spinner-tiny"></div>
+              Saving...
+            </span>
+          } @else if (saveStatus() === 'published') {
+            <span class="status-badge published">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              Published
+            </span>
+          } @else if (saveStatus() === 'saved') {
+            <span class="status-badge saved">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              Draft Saved
+            </span>
+          }
+
+          @if (lastSavedAt()) {
+            <span class="last-saved">Last saved {{ lastSavedAt() | date:'shortTime' }}</span>
+          }
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn-preview" (click)="togglePreviewMode()">
+          @if (previewMode()) {
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+            Edit Mode
+          } @else {
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            Preview
+          }
+        </button>
+        <button class="btn-secondary" (click)="goBack()">Cancel</button>
+        <button class="btn-save-draft" (click)="saveDraft()" [disabled]="saving() || !hasUnsavedChanges()">
+          Save Draft
+        </button>
+        <button class="btn-primary" (click)="publishPage()" [disabled]="saving()">
+          Publish
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Editor Area -->
+    <div class="editor-main" [class.preview-active]="previewMode()" [ngStyle]="themeStyles()">
+
+      <!-- Inject custom CSS (theme variables are now applied via ngStyle) -->
+      @if (customCSS()) {
+        <style>
+          {{ customCSS() }}
+        </style>
+      }
+
+      <!-- Preview Mode -->
+      @if (previewMode()) {
+        <div class="preview-container">
+
+          <div class="preview-header">
+            <h2>Preview Mode</h2>
+            <p>This is how your page will look to visitors</p>
+
+            <!-- Device Selector -->
+            <div class="device-selector">
+              <button
+                class="device-btn"
+                [class.active]="previewDevice() === 'desktop'"
+                (click)="setPreviewDevice('desktop')"
+                title="Desktop View">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                <span>Desktop</span>
+              </button>
+              <button
+                class="device-btn"
+                [class.active]="previewDevice() === 'tablet'"
+                (click)="setPreviewDevice('tablet')"
+                title="Tablet View">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                  <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                </svg>
+                <span>Tablet</span>
+              </button>
+              <button
+                class="device-btn"
+                [class.active]="previewDevice() === 'mobile'"
+                (click)="setPreviewDevice('mobile')"
+                title="Mobile View">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="7" y="2" width="10" height="20" rx="2" ry="2"></rect>
+                  <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                </svg>
+                <span>Mobile</span>
+              </button>
+            </div>
+          </div>
+
+          <article class="preview-content" [class.preview-tablet]="previewDevice() === 'tablet'" [class.preview-mobile]="previewDevice() === 'mobile'">
+            <!-- Render rows with row-level styling -->
+            @for (row of rowsWithStyling(); track row.rowNumber) {
+              <div
+                class="preview-row"
+                [class.selected-row]="selectedRow() === row.rowNumber"
+                [class.full-height]="row.styling.fullHeight"
+                [class.align-top]="row.styling.fullHeight && row.styling.verticalAlignment === 'top'"
+                [class.align-center]="row.styling.fullHeight && (!row.styling.verticalAlignment || row.styling.verticalAlignment === 'center')"
+                [class.align-bottom]="row.styling.fullHeight && row.styling.verticalAlignment === 'bottom'"
+                [style.background-color]="row.styling.backgroundColor || 'transparent'"
+                [style.background-image]="row.styling.backgroundImage ? 'url(' + row.styling.backgroundImage + ')' : 'none'"
+                [style.padding-top]="row.styling.paddingTop === 'small' ? '1rem' : row.styling.paddingTop === 'medium' ? '2rem' : row.styling.paddingTop === 'large' ? '4rem' : '0'"
+                [style.padding-bottom]="row.styling.paddingBottom === 'small' ? '1rem' : row.styling.paddingBottom === 'medium' ? '2rem' : row.styling.paddingBottom === 'large' ? '4rem' : '0'">
+
+                <!-- Row Handle -->
+                <button class="row-handle" (click)="selectRow(row.rowNumber)" title="Select Row {{ row.rowNumber + 1 }}">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  </svg>
+                  <span>Row {{ row.rowNumber + 1 }}</span>
+                </button>
+
+                <div class="preview-row-content">
+                  @if (layoutMode() === 'linear') {
+                    <!-- Linear Layout: Single block per row -->
+                    @for (block of row.blocks; track block.id) {
+                      <div class="preview-block-wrapper" (click)="selectBlock(block.id); $event.stopPropagation()">
+                        <app-block-renderer [block]="block"></app-block-renderer>
+                      </div>
+                    }
+                  } @else {
+                    <!-- Grid Layout: Multiple blocks per row -->
+                    <div class="preview-grid-row">
+                      @for (block of row.blocks; track block.id) {
+                        <div
+                          class="preview-grid-block"
+                          [style.grid-column-start]="getEffectiveGridColumn(block) + 1"
+                          [style.grid-column-end]="getEffectiveGridColumn(block) + getGridColumnSpan(block) + 1"
+                          (click)="selectBlock(block.id); $event.stopPropagation()">
+                          <app-block-renderer [block]="block"></app-block-renderer>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Empty state if no visible blocks -->
+            @if (rowsWithStyling().length === 0) {
+              <div class="preview-empty">
+                <h2>No visible blocks</h2>
+                <p>Add blocks and make them visible to see the preview</p>
+              </div>
+            }
+          </article>
+        </div>
+      }
+
+      <!-- Edit Mode -->
+      @else {
+      <!-- Left Panel: Block Palette -->
+      <aside class="editor-sidebar editor-sidebar-left">
+        <div class="sidebar-header-left">
+          <h3>Blocks</h3>
+          <p class="sidebar-hint">Hover for details</p>
+        </div>
+        <div class="block-palette">
+          <button class="palette-block" (click)="addBlock('hero')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="3" y1="9" x2="21" y2="9"></line>
+                <line x1="9" y1="21" x2="9" y2="9"></line>
+              </svg>
+              <span class="block-name">Hero</span>
+            </div>
+            <span class="block-description">Banner with image and CTA</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('text-content')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <polyline points="10 9 9 9 8 9"></polyline>
+              </svg>
+              <span class="block-name">Text Content</span>
+            </div>
+            <span class="block-description">Rich text editor</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('image-gallery')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <span class="block-name">Gallery</span>
+            </div>
+            <span class="block-description">Image grid or carousel</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('cta')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
+              <span class="block-name">Call to Action</span>
+            </div>
+            <span class="block-description">Prominent CTA section</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('video')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+              </svg>
+              <span class="block-name">Video</span>
+            </div>
+            <span class="block-description">YouTube or Vimeo embed</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('quote')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"></path>
+                <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"></path>
+              </svg>
+              <span class="block-name">Quote</span>
+            </div>
+            <span class="block-description">Testimonial or quote</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('pricing-card')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <path d="M12 8v8m-4-4h8"></path>
+                <circle cx="12" cy="12" r="1"></circle>
+              </svg>
+              <span class="block-name">Pricing Card</span>
+            </div>
+            <span class="block-description">Package pricing with features</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('form')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="7" y1="8" x2="17" y2="8"></line>
+                <line x1="7" y1="12" x2="17" y2="12"></line>
+                <line x1="7" y1="16" x2="11" y2="16"></line>
+              </svg>
+              <span class="block-name">Form</span>
+            </div>
+            <span class="block-description">Contact or survey form</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('process-steps')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <circle cx="6" cy="6" r="3"></circle>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="12" r="3"></circle>
+                <path d="M9 6h7"></path>
+                <path d="M9 18h3"></path>
+              </svg>
+              <span class="block-name">Process Steps</span>
+            </div>
+            <span class="block-description">Numbered process or timeline</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('spacer')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 12 12 12 19"></polyline>
+              </svg>
+              <span class="block-name">Spacer</span>
+            </div>
+            <span class="block-description">Vertical spacing</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('grid')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7"></rect>
+                <rect x="14" y="3" width="7" height="7"></rect>
+                <rect x="3" y="14" width="7" height="7"></rect>
+                <rect x="14" y="14" width="7" height="7"></rect>
+              </svg>
+              <span class="block-name">Grid</span>
+            </div>
+            <span class="block-description">Container with grid layout</span>
+          </button>
+
+          <button class="palette-block" (click)="addBlock('button')">
+            <div class="block-header">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2">
+                <rect x="3" y="8" width="18" height="8" rx="2" ry="2"></rect>
+                <line x1="8" y1="12" x2="16" y2="12"></line>
+              </svg>
+              <span class="block-name">Button</span>
+            </div>
+            <span class="block-description">Standalone action button</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Center Panel: Block List -->
+      <div class="editor-content">
+        <!-- Layout Mode Toggle -->
+        <div class="layout-mode-toggle">
+          <button
+            class="toggle-btn"
+            [class.active]="layoutMode() === 'linear'"
+            (click)="toggleLayoutMode()"
+            title="Linear Layout">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+            Linear
+          </button>
+          <button
+            class="toggle-btn"
+            [class.active]="layoutMode() === 'grid'"
+            (click)="toggleLayoutMode()"
+            title="Grid Layout">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            Grid
+          </button>
+        </div>
+
+        <div class="blocks-container">
+          @if (blocks().length === 0) {
+            <div class="blocks-empty">
+              <h3>No blocks yet</h3>
+              <p>Add your first block from the left panel</p>
+            </div>
+          } @else if (layoutMode() === 'linear') {
+            <!-- Linear Layout View -->
+            <div
+              class="blocks-list"
+              cdkDropList
+              (cdkDropListDropped)="onBlockDropped($event)">
+              @for (block of blocks(); track block.id) {
+                <div
+                  class="block-item"
+                  cdkDrag
+                  [class.selected]="selectedBlockId() === block.id"
+                  [class.hidden]="!block.isVisible"
+                  (click)="selectBlock(block.id)">
+
+                  <!-- Drag Handle -->
+                  <div class="block-handle" cdkDragHandle>
+                    ⋮⋮
+                  </div>
+
+                  <!-- Block Content Preview -->
+                  <div class="block-preview">
+                    <div class="block-icon">
+                      @switch (block.type) {
+                        @case ('hero') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="3" y1="9" x2="21" y2="9"></line>
+                            <line x1="9" y1="21" x2="9" y2="9"></line>
+                          </svg>
+                        }
+                        @case ('text-content') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                          </svg>
+                        }
+                        @case ('image-gallery') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                          </svg>
+                        }
+                        @case ('cta') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                          </svg>
+                        }
+                        @case ('video') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                          </svg>
+                        }
+                        @case ('quote') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"></path>
+                            <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"></path>
+                          </svg>
+                        }
+                        @case ('pricing-card') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                            <path d="M12 8v8m-4-4h8"></path>
+                          </svg>
+                        }
+                        @case ('form') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="7" y1="8" x2="17" y2="8"></line>
+                            <line x1="7" y1="12" x2="17" y2="12"></line>
+                            <line x1="7" y1="16" x2="11" y2="16"></line>
+                          </svg>
+                        }
+                        @case ('process-steps') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="6" cy="6" r="3"></circle>
+                            <circle cx="6" cy="18" r="3"></circle>
+                            <circle cx="18" cy="12" r="3"></circle>
+                            <path d="M9 6h7"></path>
+                            <path d="M9 18h3"></path>
+                          </svg>
+                        }
+                        @case ('spacer') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 12 12 12 19"></polyline>
+                          </svg>
+                        }
+                        @case ('grid') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="7" height="7"></rect>
+                            <rect x="14" y="3" width="7" height="7"></rect>
+                            <rect x="3" y="14" width="7" height="7"></rect>
+                            <rect x="14" y="14" width="7" height="7"></rect>
+                          </svg>
+                        }
+                        @case ('button') {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="8" width="18" height="8" rx="2" ry="2"></rect>
+                            <line x1="8" y1="12" x2="16" y2="12"></line>
+                          </svg>
+                        }
+                        @default {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                          </svg>
+                        }
+                      }
+                    </div>
+                    <div class="block-info">
+                      <div class="block-type-badge">{{ getBlockTypeLabel(block.type) }}</div>
+                      <div class="block-title">{{ getBlockDisplayName(block) }}</div>
+                    </div>
+                  </div>
+
+                  <!-- Block Actions -->
+                  <div class="block-actions">
+                    <button
+                      class="btn-icon"
+                      [title]="block.isVisible ? 'Hide' : 'Show'"
+                      (click)="toggleBlockVisibility(block.id); $event.stopPropagation()">
+                      @if (block.isVisible) {
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                          <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                      } @else {
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                          <line x1="1" y1="1" x2="23" y2="23"></line>
+                        </svg>
+                      }
+                    </button>
+                    <button
+                      class="btn-icon"
+                      title="Duplicate"
+                      (click)="duplicateBlock(block.id); $event.stopPropagation()">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                      </svg>
+                    </button>
+                    <button
+                      class="btn-icon btn-danger"
+                      title="Delete"
+                      (click)="deleteBlock(block.id); $event.stopPropagation()">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                      </svg>
+                    </button>
+                  </div>
+
+                  <!-- Drag Preview -->
+                  <div class="block-drag-preview" *cdkDragPreview>
+                    <div class="block-type-badge">{{ getBlockTypeLabel(block.type) }}</div>
+                    {{ getBlockDisplayName(block) }}
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <!-- Grid Layout View -->
+            <div class="grid-layout">
+              <!-- Grid Constraint Error Notification -->
+              @if (gridConstraintError()) {
+                <div class="grid-constraint-error">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  <span>{{ gridConstraintError() }}</span>
+                </div>
+              }
+
+              @for (row of getGridRows(); track $index; let rowIndex = $index) {
+                <div class="grid-row" [class.empty-row]="row.isEmpty">
+                  <div class="row-label">
+                    <span class="row-number" [class.selected-label]="selectedRow() === (row.rowNumber - 1)">Row {{ row.rowNumber }}</span>
+                    <div class="row-actions">
+                      <button
+                        class="btn-icon btn-small"
+                        [class.btn-primary]="selectedRow() === (row.rowNumber - 1)"
+                        title="Select row for styling"
+                        (click)="selectRow(row.rowNumber - 1)">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        </svg>
+                      </button>
+                      <button
+                        class="btn-icon btn-small"
+                        title="Add new row below"
+                        (click)="addNewRowAfter(row.rowNumber - 1)">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <line x1="12" y1="5" x2="12" y2="19"></line>
+                          <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                      </button>
+                      <button
+                        class="btn-icon btn-small btn-danger"
+                        title="Delete this row"
+                        [disabled]="!row.isEmpty"
+                        (click)="deleteRow(row.rowNumber - 1)">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <polyline points="3 6 5 6 21 6"></polyline>
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div
+                    class="grid-columns"
+                    cdkDropList
+                    [id]="'grid-row-' + (row.rowNumber - 1)"
+                    [cdkDropListData]="{rowIndex: row.rowNumber - 1}"
+                    [cdkDropListConnectedTo]="getConnectedDropLists()"
+                    cdkDropListOrientation="horizontal"
+                    (cdkDropListDropped)="onGridBlockDropped($event)">
+
+                    @if (row.isEmpty) {
+                      <div class="empty-row-placeholder">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                          <line x1="9" y1="9" x2="15" y2="15"></line>
+                          <line x1="15" y1="9" x2="9" y2="15"></line>
+                        </svg>
+                        <span>Empty row - Drag blocks here</span>
+                      </div>
+                    }
+                    @for (block of row.blocks; track block.id) {
+                      <div
+                        class="grid-block"
+                        cdkDrag
+                        [cdkDragData]="block"
+                        [class.selected]="selectedBlockId() === block.id"
+                        [class.hidden]="!block.isVisible"
+                        [style.grid-column-start]="getEffectiveGridColumn(block) + 1"
+                        [style.grid-column-end]="getEffectiveGridColumn(block) + getGridColumnSpan(block) + 1"
+                        (click)="selectBlock(block.id)">
+
+                        <!-- Drag Handle -->
+                        <div class="block-drag-handle" cdkDragHandle>
+                          ⋮⋮
+                        </div>
+
+                        <!-- Block Content Preview -->
+                        <div class="block-preview">
+                          <div class="block-icon">
+                            @switch (block.type) {
+                              @case ('hero') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                  <line x1="3" y1="9" x2="21" y2="9"></line>
+                                  <line x1="9" y1="21" x2="9" y2="9"></line>
+                                </svg>
+                              }
+                              @case ('text-content') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                  <polyline points="14 2 14 8 20 8"></polyline>
+                                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                                </svg>
+                              }
+                              @case ('image-gallery') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                  <polyline points="21 15 16 10 5 21"></polyline>
+                                </svg>
+                              }
+                              @case ('cta') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                                </svg>
+                              }
+                              @case ('video') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                                </svg>
+                              }
+                              @case ('quote') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"></path>
+                                  <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"></path>
+                                </svg>
+                              }
+                              @case ('pricing-card') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                  <path d="M12 8v8m-4-4h8"></path>
+                                </svg>
+                              }
+                              @case ('form') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                  <line x1="7" y1="8" x2="17" y2="8"></line>
+                                  <line x1="7" y1="12" x2="17" y2="12"></line>
+                                  <line x1="7" y1="16" x2="11" y2="16"></line>
+                                </svg>
+                              }
+                              @case ('process-steps') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <circle cx="6" cy="6" r="3"></circle>
+                                  <circle cx="6" cy="18" r="3"></circle>
+                                  <circle cx="18" cy="12" r="3"></circle>
+                                  <path d="M9 6h7"></path>
+                                  <path d="M9 18h3"></path>
+                                </svg>
+                              }
+                              @case ('spacer') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                                  <polyline points="12 5 12 12 12 19"></polyline>
+                                </svg>
+                              }
+                              @case ('grid') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <rect x="3" y="3" width="7" height="7"></rect>
+                                  <rect x="14" y="3" width="7" height="7"></rect>
+                                  <rect x="3" y="14" width="7" height="7"></rect>
+                                  <rect x="14" y="14" width="7" height="7"></rect>
+                                </svg>
+                              }
+                              @case ('button') {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <rect x="3" y="8" width="18" height="8" rx="2" ry="2"></rect>
+                                  <line x1="8" y1="12" x2="16" y2="12"></line>
+                                </svg>
+                              }
+                              @default {
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                </svg>
+                              }
+                            }
+                          </div>
+                          <div class="block-info">
+                            <div class="block-type-badge">{{ getBlockTypeLabel(block.type) }}</div>
+                            <div class="block-title">{{ getBlockDisplayName(block) }}</div>
+                          </div>
+                        </div>
+
+                        <!-- Block Actions -->
+                        <div class="block-actions">
+                          <button
+                            class="btn-icon"
+                            [title]="block.isVisible ? 'Hide' : 'Show'"
+                            (click)="toggleBlockVisibility(block.id); $event.stopPropagation()">
+                            @if (block.isVisible) {
+                              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                              </svg>
+                            } @else {
+                              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                              </svg>
+                            }
+                          </button>
+                          <button
+                            class="btn-icon"
+                            title="Duplicate"
+                            (click)="duplicateBlock(block.id); $event.stopPropagation()">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                          </button>
+                          <button
+                            class="btn-icon btn-danger"
+                            title="Delete"
+                            (click)="deleteBlock(block.id); $event.stopPropagation()">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <polyline points="3 6 5 6 21 6"></polyline>
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                          </button>
+                        </div>
+
+                        <!-- Drag Preview -->
+                        <div class="block-drag-preview" *cdkDragPreview>
+                          <div class="block-type-badge">{{ getBlockTypeLabel(block.type) }}</div>
+                          {{ getBlockDisplayName(block) }}
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Right Panel: Block Settings -->
+      <aside class="editor-sidebar editor-sidebar-right">
+        @if (selectedBlock()) {
+          <div class="sidebar-header">
+            <h3>Block Settings</h3>
+            <button class="btn-page-settings" (click)="selectedBlockId.set(null)" title="Back to Page Settings">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+              </svg>
+              Page Settings
+            </button>
+          </div>
+
+          <!-- Grid Layout Controls (only shown in grid mode) -->
+          @if (layoutMode() === 'grid') {
+            <div class="grid-controls">
+              <h4>Grid Layout</h4>
+
+              <!-- Column Span -->
+              <div class="setting-group">
+                <label>Column Span</label>
+                <div class="column-span-selector">
+                  <button
+                    class="span-btn"
+                    [class.active]="(selectedBlock()?.columnSpan || 1) === 1"
+                    [disabled]="!canSetColumnSpan(selectedBlock()!.id, 1)"
+                    (click)="updateBlockColumnSpan(selectedBlock()!.id, 1)"
+                    title="Span 1 column">
+                    1
+                  </button>
+                  <button
+                    class="span-btn"
+                    [class.active]="(selectedBlock()?.columnSpan || 1) === 2"
+                    [disabled]="!canSetColumnSpan(selectedBlock()!.id, 2)"
+                    (click)="updateBlockColumnSpan(selectedBlock()!.id, 2)"
+                    title="Span 2 columns">
+                    2
+                  </button>
+                  <button
+                    class="span-btn"
+                    [class.active]="(selectedBlock()?.columnSpan || 1) === 3"
+                    [disabled]="!canSetColumnSpan(selectedBlock()!.id, 3)"
+                    (click)="updateBlockColumnSpan(selectedBlock()!.id, 3)"
+                    title="Span 3 columns">
+                    3
+                  </button>
+                </div>
+                <small class="help-text">
+                  @if (getAvailableColumnsInRow(selectedBlock()!.id) < 3) {
+                    Only {{ getAvailableColumnsInRow(selectedBlock()!.id) }} column(s) available in this row
+                  } @else {
+                    How many columns this block should span (max 3)
+                  }
+                </small>
+              </div>
+
+              <!-- Horizontal Alignment -->
+              <div class="setting-group">
+                <label>Horizontal Alignment</label>
+                <div class="alignment-selector">
+                  <button
+                    class="align-btn"
+                    [class.active]="(selectedBlock()?.horizontalAlignment || 'left') === 'left'"
+                    (click)="updateBlockAlignment(selectedBlock()!.id, 'left')"
+                    title="Align left">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="3" y1="6" x2="21" y2="6"></line>
+                      <line x1="3" y1="12" x2="15" y2="12"></line>
+                      <line x1="3" y1="18" x2="18" y2="18"></line>
+                    </svg>
+                    Left
+                  </button>
+                  <button
+                    class="align-btn"
+                    [class.active]="(selectedBlock()?.horizontalAlignment || 'left') === 'center'"
+                    (click)="updateBlockAlignment(selectedBlock()!.id, 'center')"
+                    title="Align center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="3" y1="6" x2="21" y2="6"></line>
+                      <line x1="7" y1="12" x2="17" y2="12"></line>
+                      <line x1="5" y1="18" x2="19" y2="18"></line>
+                    </svg>
+                    Center
+                  </button>
+                  <button
+                    class="align-btn"
+                    [class.active]="(selectedBlock()?.horizontalAlignment || 'left') === 'right'"
+                    (click)="updateBlockAlignment(selectedBlock()!.id, 'right')"
+                    title="Align right">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="3" y1="6" x2="21" y2="6"></line>
+                      <line x1="9" y1="12" x2="21" y2="12"></line>
+                      <line x1="6" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                    Right
+                  </button>
+                </div>
+                <small class="help-text">
+                  Position this block within the row
+                </small>
+              </div>
+              <div class="grid-separator"></div>
+            </div>
+          }
+
+          <!-- Spacing Controls (Universal for all blocks) -->
+          <div class="spacing-controls-section">
+            <app-spacing-control
+              [styling]="selectedBlock()!.styling || {}"
+              (stylingChange)="onBlockStylingUpdate($event)">
+            </app-spacing-control>
+            <div class="grid-separator"></div>
+          </div>
+
+          <div class="block-settings">
+            @switch (selectedBlock()?.type) {
+              @case ('hero') {
+                <app-hero-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-hero-block-settings>
+              }
+              @case ('text-content') {
+                <app-text-content-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-text-content-block-settings>
+              }
+              @case ('image-gallery') {
+                <app-gallery-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-gallery-block-settings>
+              }
+              @case ('cta') {
+                <app-cta-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-cta-block-settings>
+              }
+              @case ('video') {
+                <app-video-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-video-block-settings>
+              }
+              @case ('spacer') {
+                <app-spacer-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-spacer-block-settings>
+              }
+              @case ('quote') {
+                <app-quote-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-quote-block-settings>
+              }
+              @case ('pricing-card') {
+                <app-pricing-card-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-pricing-card-block-settings>
+              }
+              @case ('form') {
+                <app-form-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-form-block-settings>
+              }
+              @case ('process-steps') {
+                <app-process-steps-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-process-steps-block-settings>
+              }
+              @case ('grid') {
+                <app-grid-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-grid-block-settings>
+              }
+              @case ('button') {
+                <app-button-block-settings
+                  [block]="selectedBlock()!"
+                  (blockChange)="onBlockUpdate($event)">
+                </app-button-block-settings>
+              }
+            }
+          </div>
+        } @else if (selectedRow() !== null) {
+          <!-- Row Settings Panel -->
+          <div class="sidebar-header">
+            <h3>Row Settings</h3>
+            <button class="btn-page-settings" (click)="selectedRow.set(null)" title="Back to Page Settings">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+              </svg>
+              Page Settings
+            </button>
+          </div>
+
+          <div class="block-settings-content">
+            <div class="setting-info">
+              <p>Configure styling for Row {{ selectedRow()! + 1 }}</p>
+            </div>
+
+            <!-- Row Styling Controls -->
+            <div class="row-styling-section">
+              <app-row-styling-control
+                [styling]="getRowStyling(selectedRow()!)"
+                (stylingChange)="updateRowStyling(selectedRow()!, $event)">
+              </app-row-styling-control>
+            </div>
+          </div>
+        } @else {
+          <h3>Page Settings</h3>
+          <div class="page-settings">
+            <div class="setting-group">
+              <label>Page Title</label>
+              <input
+                type="text"
+                [value]="pageLayout()?.pageTitle || ''"
+                (input)="updatePageTitle($any($event.target).value)"
+                placeholder="Enter page title"
+                class="setting-input">
+              <small class="help-text">The main title of your page</small>
+            </div>
+
+            <div class="setting-group">
+              <label>Page Slug</label>
+              <input
+                type="text"
+                [value]="pageLayout()?.pageSlug || ''"
+                (input)="updatePageSlug($any($event.target).value)"
+                placeholder="page-url-slug"
+                class="setting-input">
+              <small class="help-text">URL-friendly identifier (e.g., "about-us")</small>
+            </div>
+
+            <div class="setting-group">
+              <label>Meta Description</label>
+              <textarea
+                [value]="pageLayout()?.seo?.description || ''"
+                (input)="updateMetaDescription($any($event.target).value)"
+                placeholder="Brief description for search engines (150-160 characters)"
+                rows="3"
+                maxlength="160"
+                class="setting-textarea"></textarea>
+              <small class="help-text">
+                @if (pageLayout()?.seo?.description) {
+                  {{ pageLayout()!.seo!.description!.length }}/160 characters
+                } @else {
+                  Used for SEO and social media previews
+                }
+              </small>
+            </div>
+
+            <div class="setting-group">
+              <label>Page Status</label>
+              <div class="status-display">
+                @if (pageLayout()?.status === 'published') {
+                  <span class="status-badge published">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    Published
+                  </span>
+                } @else {
+                  <span class="status-badge draft">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                      <circle cx="12" cy="12" r="10"></circle>
+                    </svg>
+                    Draft
+                  </span>
+                }
+              </div>
+              <small class="help-text">Use the Publish button in the top bar to publish your page</small>
+            </div>
+
+            <!-- Theme Settings -->
+            <div class="setting-section">
+              <button class="section-header" (click)="toggleThemeSection()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+                </svg>
+                <span>Theme Settings</span>
+                <svg class="chevron" [class.expanded]="showThemeSection()" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              @if (showThemeSection()) {
+                <div class="section-content">
+                  <!-- Colors Section -->
+                  <div class="setting-subsection">
+                    <h4>Colors</h4>
+                    <div class="theme-colors-grid">
+                      <app-color-picker-alpha
+                        [value]="pageLayout()?.theme?.primaryColor"
+                        [label]="'Primary Color'"
+                        [defaultColor]="'#8b5cf6'"
+                        [helpText]="'Main brand color used for buttons and accents'"
+                        [clearable]="false"
+                        (valueChange)="updateThemeColor('primaryColor', $event || '#8b5cf6')">
+                      </app-color-picker-alpha>
+
+                      <app-color-picker-alpha
+                        [value]="pageLayout()?.theme?.secondaryColor"
+                        [label]="'Secondary Color'"
+                        [defaultColor]="'#c084fc'"
+                        [helpText]="'Supporting color for secondary elements'"
+                        [clearable]="false"
+                        (valueChange)="updateThemeColor('secondaryColor', $event || '#c084fc')">
+                      </app-color-picker-alpha>
+
+                      <app-color-picker-alpha
+                        [value]="pageLayout()?.theme?.backgroundColor"
+                        [label]="'Background Color'"
+                        [defaultColor]="'#0f0a19'"
+                        [helpText]="'Main page background color'"
+                        [clearable]="false"
+                        (valueChange)="updateThemeColor('backgroundColor', $event || '#0f0a19')">
+                      </app-color-picker-alpha>
+
+                      <app-color-picker-alpha
+                        [value]="pageLayout()?.theme?.textColor"
+                        [label]="'Text Color'"
+                        [defaultColor]="'#e5e7eb'"
+                        [helpText]="'Primary text color for body content'"
+                        [clearable]="false"
+                        (valueChange)="updateThemeColor('textColor', $event || '#e5e7eb')">
+                      </app-color-picker-alpha>
+                    </div>
+                  </div>
+
+                  <!-- Typography Section -->
+                  <div class="setting-subsection">
+                    <h4>Typography</h4>
+                    <div class="theme-typography">
+                      <div class="setting-group">
+                        <label>Font Family</label>
+                        <select
+                          [value]="pageLayout()?.theme?.fontFamily || 'system'"
+                          (change)="updateThemeSetting('fontFamily', $any($event.target).value)"
+                          class="setting-select">
+                          <option value="system">System Default</option>
+                          <option value="'Inter', sans-serif">Inter</option>
+                          <option value="'Roboto', sans-serif">Roboto</option>
+                          <option value="'Open Sans', sans-serif">Open Sans</option>
+                          <option value="'Lato', sans-serif">Lato</option>
+                          <option value="'Montserrat', sans-serif">Montserrat</option>
+                          <option value="'Poppins', sans-serif">Poppins</option>
+                        </select>
+                        <small class="help-text">Font used throughout the page</small>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Design Section -->
+                  <div class="setting-subsection">
+                    <h4>Design</h4>
+                    <div class="theme-design">
+                      <div class="setting-group">
+                        <label>Section Spacing</label>
+                        <select
+                          [value]="pageLayout()?.theme?.sectionSpacing || 'normal'"
+                          (change)="updateThemeSetting('sectionSpacing', $any($event.target).value)"
+                          class="setting-select">
+                          <option value="compact">Compact (3rem)</option>
+                          <option value="normal">Normal (5rem)</option>
+                          <option value="spacious">Spacious (8rem)</option>
+                        </select>
+                        <small class="help-text">Vertical spacing between page sections</small>
+                      </div>
+
+                      <div class="setting-group">
+                        <label>Border Radius</label>
+                        <select
+                          [value]="pageLayout()?.theme?.borderRadius || 'medium'"
+                          (change)="updateThemeSetting('borderRadius', $any($event.target).value)"
+                          class="setting-select">
+                          <option value="none">None (Sharp corners)</option>
+                          <option value="small">Small (4px)</option>
+                          <option value="medium">Medium (8px)</option>
+                          <option value="large">Large (16px)</option>
+                        </select>
+                        <small class="help-text">Roundness of corners for cards and buttons</small>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Custom CSS -->
+            <div class="setting-section">
+              <button class="section-header" (click)="toggleCustomCSSSection()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="16 18 22 12 16 6"></polyline>
+                  <polyline points="8 6 2 12 8 18"></polyline>
+                </svg>
+                <span>Custom CSS</span>
+                <svg class="chevron" [class.expanded]="showCustomCSSSection()" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              @if (showCustomCSSSection()) {
+                <div class="section-content">
+                  <div class="setting-group">
+                    <label class="checkbox-label">
+                      <input
+                        type="checkbox"
+                        [checked]="pageLayout()?.customCSS?.enabled || false"
+                        (change)="toggleCustomCSS($any($event.target).checked)"
+                        class="setting-checkbox">
+                      <span>Enable Custom CSS</span>
+                    </label>
+                    <small class="help-text">Add custom CSS to override or extend page styles</small>
+                  </div>
+
+                  @if (pageLayout()?.customCSS?.enabled) {
+                    <div class="setting-group">
+                      <label>CSS Code</label>
+                      <textarea
+                        [value]="pageLayout()?.customCSS?.css || ''"
+                        (input)="updateCustomCSS($any($event.target).value)"
+                        placeholder="/* Add your custom CSS here */&#10;.my-class {&#10;  color: #8b5cf6;&#10;}"
+                        rows="12"
+                        class="css-editor"
+                        spellcheck="false"></textarea>
+                      <small class="help-text">CSS will be scoped to this page only</small>
+                    </div>
+
+                    <div class="css-info">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                      </svg>
+                      <span>Use theme variables like <code>var(--primary-color)</code> for consistency</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="setting-info">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <div>
+                <strong>Tip:</strong> Changes are auto-saved as drafts. Click the blocks on the left to configure their content and styling.
+              </div>
+            </div>
+          </div>
+        }
+      </aside>
+      }
+    </div>
+  }
+</div>

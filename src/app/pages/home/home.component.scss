@@ -37,9 +37,9 @@
       font-size: 3.5rem;
       font-weight: 200;
       line-height: 1.2;
-      color: #e6d7ff;
+      color: var(--light-purple);
       margin-bottom: 1.5rem;
-      background: linear-gradient(135deg, #e6d7ff, #c084fc);
+      background: var(--gradient-text);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -48,7 +48,7 @@
 
     .hero-subtitle {
       font-size: 1.2rem;
-      color: #b8a9d1;
+      color: var(--text-muted);
       margin-bottom: 2.5rem;
       font-weight: 300;
       text-align: center;
@@ -91,7 +91,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #b8a9d1;
+      color: var(--text-muted);
       font-size: 1.1rem;
     }
 
@@ -244,7 +244,7 @@
     text-align: center;
     font-size: 2.5rem;
     font-weight: 200;
-    color: #e6d7ff;
+    color: var(--light-purple);
     margin-bottom: 3rem;
   }
 
@@ -279,7 +279,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #b8a9d1;
+        color: var(--text-muted);
         margin-bottom: 1rem;
         transition: transform 0.3s ease;
         overflow: hidden;
@@ -302,14 +302,14 @@
       }
 
       h3 {
-        color: #e6d7ff;
+        color: var(--light-purple);
         font-size: 1.3rem;
         margin-bottom: 0.5rem;
         font-weight: 300;
       }
 
       p {
-        color: #b8a9d1;
+        color: var(--text-muted);
         font-weight: 300;
       }
     }
@@ -358,20 +358,20 @@
       }
 
       h3 {
-        color: #e6d7ff;
+        color: var(--light-purple);
         font-size: 1.4rem;
         margin-bottom: 1rem;
         font-weight: 300;
       }
 
       p {
-        color: #b8a9d1;
+        color: var(--text-muted);
         margin-bottom: 1.5rem;
         font-weight: 300;
       }
 
       .service-price {
-        color: #c084fc;
+        color: var(--primary-purple);
         font-size: 1.1rem;
         font-weight: 400;
       }
@@ -402,7 +402,7 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #c084fc, #8b5cf6);
+  background: var(--gradient-primary);
   color: white;
 
   &:hover {
@@ -413,22 +413,22 @@
 
 .btn-secondary {
   background: transparent;
-  color: #e6d7ff;
-  border: 2px solid #e6d7ff;
+  color: var(--light-purple);
+  border: 2px solid var(--light-purple);
 
   &:hover {
-    background: #e6d7ff;
-    color: #1e1428;
+    background: var(--light-purple);
+    color: var(--dark-surface);
   }
 }
 
 .btn-outline {
   background: transparent;
-  color: #c084fc;
-  border: 2px solid #c084fc;
+  color: var(--primary-purple);
+  border: 2px solid var(--primary-purple);
 
   &:hover {
-    background: #c084fc;
+    background: var(--primary-purple);
     color: white;
   }
 }

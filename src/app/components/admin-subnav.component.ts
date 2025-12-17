@@ -46,87 +46,164 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
           </svg>
           <span>Promotions</span>
         </a>
+        <a routerLink="/page-management" routerLinkActive="active" class="subnav-item">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
+          <span>Pages</span>
+        </a>
+        <a routerLink="/asset-library" routerLinkActive="active" class="subnav-item">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span>Assets</span>
+        </a>
       </div>
     </nav>
   `,
   styles: [`
     .admin-subnav {
       position: fixed;
-      top: 70px;
-      left: 0;
-      right: 0;
-      background: rgba(26, 15, 46, 0.95);
-      backdrop-filter: blur(20px);
-      border-bottom: 1px solid rgba(192, 132, 252, 0.2);
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%);
       z-index: 900;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      animation: slideDown 0.4s ease;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
     }
 
     .admin-subnav-container {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 0 2rem;
       display: flex;
       gap: 0.5rem;
+      padding: 0.75rem;
+      background: rgba(26, 15, 46, 0.95);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(192, 132, 252, 0.3);
+      border-radius: 16px;
+      box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.4),
+        0 2px 8px rgba(192, 132, 252, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
       overflow-x: auto;
-      justify-content: center;
       -webkit-overflow-scrolling: touch;
+
+      /* Hide scrollbar but keep functionality */
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      &::-webkit-scrollbar {
+        display: none;
+      }
     }
 
     .subnav-item {
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      padding: 1rem 1.5rem;
+      padding: 0.75rem 1.25rem;
       color: #b8a9d1;
       text-decoration: none;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       font-weight: 500;
       white-space: nowrap;
       transition: all 0.3s ease;
-      border-bottom: 3px solid transparent;
+      border-radius: 12px;
       position: relative;
+      background: transparent;
 
       svg {
         flex-shrink: 0;
+        transition: transform 0.3s ease;
       }
 
       &:hover {
         color: #e6d7ff;
-        background: rgba(192, 132, 252, 0.1);
+        background: rgba(192, 132, 252, 0.15);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(192, 132, 252, 0.2);
+
+        svg {
+          transform: scale(1.1);
+        }
       }
 
       &.active {
         color: #c084fc;
-        border-bottom-color: #c084fc;
-        background: rgba(192, 132, 252, 0.05);
+        background: rgba(192, 132, 252, 0.2);
+        box-shadow:
+          0 0 20px rgba(192, 132, 252, 0.3),
+          inset 0 1px 0 rgba(255, 255, 255, 0.1);
 
-        &::after {
+        &::before {
           content: '';
           position: absolute;
-          bottom: -1px;
-          left: 0;
-          right: 0;
-          height: 3px;
-          background: linear-gradient(90deg, #c084fc, #8b5cf6);
-          border-radius: 2px 2px 0 0;
+          bottom: 0;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 60%;
+          height: 2px;
+          background: linear-gradient(90deg, transparent, #c084fc, transparent);
+          border-radius: 2px;
         }
+
+        svg {
+          filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.6));
+        }
+      }
+    }
+
+    @media (max-width: 968px) {
+      .admin-subnav {
+        top: 80px;
+        left: 2rem;
+        right: 2rem;
+        transform: none;
+      }
+
+      .admin-subnav-container {
+        padding: 0.5rem;
+        gap: 0.25rem;
+        justify-content: flex-start;
+      }
+
+      .subnav-item {
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+        flex: 0 0 auto;
       }
     }
 
     @media (max-width: 768px) {
       .admin-subnav {
-        top: 70px;
+        top: 75px;
+        left: 1rem;
+        right: 1rem;
       }
 
       .admin-subnav-container {
-        padding: 0 1rem;
+        padding: 0.5rem;
         gap: 0.25rem;
       }
 
       .subnav-item {
-        padding: 0.875rem 1rem;
-        font-size: 0.875rem;
+        padding: 0.75rem;
+        min-width: 44px;
+        justify-content: center;
 
         span {
           display: none;

@@ -25,6 +25,7 @@ import {
   PortfolioStats,
   PortfolioCategory
 } from '../models/gallery.model';
+import { TenantService } from './tenant.service';
 
 /**
  * Service for managing portfolio images in Firebase Firestore
@@ -35,6 +36,7 @@ import {
 })
 export class PortfolioAdminService {
   private firestore = inject(Firestore);
+  private tenantService = inject(TenantService);
   private readonly COLLECTION_NAME = 'portfolio-images';
 
   /**
@@ -46,11 +48,18 @@ export class PortfolioAdminService {
 
   private async createImageAsync(request: CreatePortfolioImageRequest): Promise<PortfolioImage> {
     try {
+      // Get current tenant ID
+      const currentTenant = this.tenantService.currentTenant();
+      if (!currentTenant) {
+        throw new Error('No tenant context available');
+      }
+
       const portfolioCollection = collection(this.firestore, this.COLLECTION_NAME);
       const docRef = doc(portfolioCollection);
 
       const portfolioImage: PortfolioImage = {
         id: docRef.id,
+        tenantId: currentTenant.id,
         category: request.category,
         filename: request.filename,
         path: request.path,
@@ -82,6 +91,12 @@ export class PortfolioAdminService {
 
   private async createImagesBatchAsync(requests: CreatePortfolioImageRequest[]): Promise<PortfolioImage[]> {
     try {
+      // Get current tenant ID
+      const currentTenant = this.tenantService.currentTenant();
+      if (!currentTenant) {
+        throw new Error('No tenant context available');
+      }
+
       const batch = writeBatch(this.firestore);
       const portfolioCollection = collection(this.firestore, this.COLLECTION_NAME);
       const portfolioImages: PortfolioImage[] = [];
@@ -91,6 +106,7 @@ export class PortfolioAdminService {
 
         const portfolioImage: PortfolioImage = {
           id: docRef.id,
+          tenantId: currentTenant.id,
           category: request.category,
           filename: request.filename,
           path: request.path,
@@ -148,8 +164,17 @@ export class PortfolioAdminService {
 
   private async queryImagesAsync(options: PortfolioImageQueryOptions): Promise<PortfolioImage[]> {
     try {
+      // Get current tenant ID
+      const currentTenant = this.tenantService.currentTenant();
+      if (!currentTenant) {
+        throw new Error('No tenant context available');
+      }
+
       const portfolioCollection = collection(this.firestore, this.COLLECTION_NAME);
       const constraints: QueryConstraint[] = [];
+
+      // TENANT ISOLATION: Always filter by tenant ID
+      constraints.push(where('tenantId', '==', currentTenant.id));
 
       // Add filters
       if (options.category) {
@@ -279,8 +304,19 @@ export class PortfolioAdminService {
 
   private async getStatsAsync(): Promise<PortfolioStats> {
     try {
+      // Get current tenant
+      const currentTenant = this.tenantService.currentTenant();
+      if (!currentTenant) {
+        throw new Error('No tenant context available');
+      }
+
+      // Query portfolio images filtered by tenant
       const portfolioCollection = collection(this.firestore, this.COLLECTION_NAME);
-      const allImagesSnapshot = await getDocs(portfolioCollection);
+      const tenantQuery = query(
+        portfolioCollection,
+        where('tenantId', '==', currentTenant.id)
+      );
+      const allImagesSnapshot = await getDocs(tenantQuery);
 
       const stats: PortfolioStats = {
         totalImages: 0,
@@ -377,6 +413,7 @@ export class PortfolioAdminService {
   private convertFromFirestoreData(data: DocumentData): PortfolioImage {
     return {
       id: data['id'],
+      tenantId: data['tenantId'],
       category: data['category'],
       filename: data['filename'],
       path: data['path'],

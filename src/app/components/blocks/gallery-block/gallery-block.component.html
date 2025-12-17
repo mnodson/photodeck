@@ -1,0 +1,37 @@
+<section class="gallery-block" [class]="layoutClass + ' ' + columnsClass + ' ' + spacingClass + ' ' + borderRadiusClass + ' ' + aspectRatioClass + ' ' + paddingTopClass + ' ' + paddingBottomClass + ' ' + marginTopClass + ' ' + marginBottomClass">
+  <div class="container">
+    <!-- Heading -->
+    @if (config.heading) {
+      <h2 class="gallery-heading">{{ config.heading }}</h2>
+    }
+
+    <!-- Gallery Grid -->
+    <div class="gallery-grid">
+      @for (image of sortedImages; track image.id) {
+        <div class="gallery-item">
+          <div class="gallery-image-wrapper">
+            <img
+              [src]="getThumbnailUrl(image)"
+              [alt]="image.alt"
+              class="gallery-image"
+              (error)="onImageError($event)"
+              loading="lazy">
+
+            @if (image.caption) {
+              <div class="gallery-caption">
+                {{ image.caption }}
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Empty state -->
+    @if (config.images.length === 0) {
+      <div class="gallery-empty">
+        <p>No images in this gallery yet.</p>
+      </div>
+    }
+  </div>
+</section>

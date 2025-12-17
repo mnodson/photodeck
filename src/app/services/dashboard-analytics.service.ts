@@ -4,6 +4,7 @@ import { Observable, combineLatest, map } from 'rxjs';
 import { ContactMessage } from './contact-message.service';
 import { PersonalGallery } from '../models/gallery.model';
 import { Promotion } from '../models/promotion.model';
+import { TenantService } from './tenant.service';
 
 export interface DateRange {
   start: Date;
@@ -81,6 +82,7 @@ export interface DashboardMetrics {
 })
 export class DashboardAnalyticsService {
   private firestore: Firestore = inject(Firestore);
+  private tenantService = inject(TenantService);
 
   getDateRange(preset: 'week' | 'month' | 'quarter' | 'year' | 'custom', customStart?: Date, customEnd?: Date): DateRange {
     const now = new Date();
@@ -131,33 +133,45 @@ export class DashboardAnalyticsService {
   }
 
   getDashboardMetrics(dateRange: DateRange): Observable<DashboardMetrics> {
+    // Get current tenant
+    const currentTenant = this.tenantService.currentTenant();
+    if (!currentTenant) {
+      throw new Error('No tenant context available');
+    }
+
     const messagesRef = collection(this.firestore, 'contact-messages');
     const galleriesRef = collection(this.firestore, 'personal-galleries');
     const promotionsRef = collection(this.firestore, 'promotions');
 
-    // Query messages in date range
+    // Query messages in date range (filtered by tenant)
     const messagesQuery = query(
       messagesRef,
+      where('tenantId', '==', currentTenant.id),
       where('createdAt', '>=', Timestamp.fromDate(dateRange.start)),
       where('createdAt', '<=', Timestamp.fromDate(dateRange.end))
     );
 
-    // Query all messages for comparison (previous period)
+    // Query all messages for comparison (previous period, filtered by tenant)
     const previousStart = new Date(dateRange.start);
     previousStart.setDate(previousStart.getDate() - (dateRange.end.getTime() - dateRange.start.getTime()) / (1000 * 60 * 60 * 24));
 
     const previousMessagesQuery = query(
       messagesRef,
+      where('tenantId', '==', currentTenant.id),
       where('createdAt', '>=', Timestamp.fromDate(previousStart)),
       where('createdAt', '<', Timestamp.fromDate(dateRange.start))
     );
 
-    // Query galleries
-    const galleriesQuery = query(galleriesRef);
+    // Query galleries (filtered by tenant)
+    const galleriesQuery = query(
+      galleriesRef,
+      where('tenantId', '==', currentTenant.id)
+    );
 
-    // Query active promotions
+    // Query active promotions (filtered by tenant)
     const activePromotionsQuery = query(
       promotionsRef,
+      where('tenantId', '==', currentTenant.id),
       where('isActive', '==', true)
     );
 
@@ -237,7 +251,6 @@ export class DashboardAnalyticsService {
       })
       .reduce((sum, g) => sum + (g.accessCount || 0), 0);
 
-      console.log(galleries)
     const topGalleries: GalleryStats[] = galleries
       .filter(g => g.isActive && g.accessCount && g.accessCount > 0)
       .sort((a, b) => (b.accessCount || 0) - (a.accessCount || 0))
@@ -251,8 +264,6 @@ export class DashboardAnalyticsService {
         imageCount: g.imageUrls?.length || 0,
         createdAt: g.createdAt instanceof Date ? g.createdAt : (g.createdAt as any).toDate()
       }));
-
-      console.log('top galleries', topGalleries)
 
     // Filter promotions that are actually active and within date range
     const activePromotionsNow = promotions.filter(promo => {

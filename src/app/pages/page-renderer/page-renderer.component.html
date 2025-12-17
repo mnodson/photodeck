@@ -1,0 +1,73 @@
+<div class="page-renderer-container">
+  <!-- Loading State -->
+  @if (loading()) {
+    <div class="page-loading">
+      <div class="spinner"></div>
+      <p>Loading page...</p>
+    </div>
+  }
+
+  <!-- Error State -->
+  @else if (error()) {
+    <div class="page-error">
+      <h1>Oops!</h1>
+      <p>{{ error() }}</p>
+      <a routerLink="/home" class="btn-primary">Go to Home</a>
+    </div>
+  }
+
+  <!-- Page Content -->
+  @else if (pageLayout()) {
+    <!-- Inject custom CSS (theme variables are now applied via ngStyle) -->
+    @if (customCSS()) {
+      <style>
+        {{ customCSS() }}
+      </style>
+    }
+
+    <article class="page-content" [ngStyle]="themeStyles()">
+      <!-- Render rows with row-level styling -->
+      @for (row of rowsWithStyling(); track row.rowNumber) {
+        <div
+          class="page-row"
+          [class.full-height]="row.styling.fullHeight"
+          [class.align-top]="row.styling.fullHeight && row.styling.verticalAlignment === 'top'"
+          [class.align-center]="row.styling.fullHeight && (!row.styling.verticalAlignment || row.styling.verticalAlignment === 'center')"
+          [class.align-bottom]="row.styling.fullHeight && row.styling.verticalAlignment === 'bottom'"
+          [style.background-color]="row.styling.backgroundColor || 'transparent'"
+          [style.background-image]="row.styling.backgroundImage ? 'url(' + row.styling.backgroundImage + ')' : 'none'"
+          [style.padding-top]="row.styling.paddingTop === 'small' ? '1rem' : row.styling.paddingTop === 'medium' ? '2rem' : row.styling.paddingTop === 'large' ? '4rem' : '0'"
+          [style.padding-bottom]="row.styling.paddingBottom === 'small' ? '1rem' : row.styling.paddingBottom === 'medium' ? '2rem' : row.styling.paddingBottom === 'large' ? '4rem' : '0'">
+          <div class="page-row-content">
+            @if (layoutMode() === 'linear') {
+              <!-- Linear Layout: Single block per row -->
+              @for (block of row.blocks; track block.id) {
+                <app-block-renderer [block]="block"></app-block-renderer>
+              }
+            } @else {
+              <!-- Grid Layout: Multiple blocks per row -->
+              <div class="grid-row">
+                @for (block of row.blocks; track block.id) {
+                  <div
+                    class="grid-block-wrapper"
+                    [style.grid-column-start]="getEffectiveGridColumn(block) + 1"
+                    [style.grid-column-end]="getEffectiveGridColumn(block) + getGridColumnSpan(block) + 1">
+                    <app-block-renderer [block]="block"></app-block-renderer>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Empty state if no visible blocks -->
+      @if (rowsWithStyling().length === 0) {
+        <div class="page-empty">
+          <h2>This page is currently being built</h2>
+          <p>Check back soon for updates!</p>
+        </div>
+      }
+    </article>
+  }
+</div>

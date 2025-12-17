@@ -1,5 +1,6 @@
 export interface Promotion {
   id?: string;
+  tenantId: string; // Tenant/photographer ID (for multi-tenant isolation)
   name: string;
   description: string;
 
@@ -10,7 +11,7 @@ export interface Promotion {
   // Scope
   isActive: boolean;
   isSiteWide: boolean; // If true, applies to all packages
-  targetPackageIds?: number[]; // Specific package IDs if not site-wide
+  targetPackageIds?: string[]; // Specific package IDs (UUIDs) if not site-wide
 
   // Dates
   startDate: Date;

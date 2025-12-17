@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, from, forkJoin } from 'rxjs';
-import { map, switchMap, catchError } from 'rxjs/operators';
+import { Observable, from, forkJoin, throwError, timer } from 'rxjs';
+import { map, switchMap, catchError, retry, retryWhen, mergeMap } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import type { Environment } from '../../environments/environment.d';
 
@@ -152,12 +152,8 @@ export class GithubUploadService {
         );
       }),
       switchMap(({ commitSha, blobs }) => {
-        // Step 6: Update the reference
-        return this.http.patch<any>(
-          `${this.API_BASE}/repos/${this.owner}/${this.repo}/git/refs/heads/${this.branch}`,
-          { sha: commitSha },
-          { headers }
-        ).pipe(
+        // Step 6: Update the reference with retry logic for race conditions
+        return this.updateRefWithRetry(commitSha, headers).pipe(
           map(() => blobs)
         );
       }),
@@ -173,6 +169,39 @@ export class GithubUploadService {
       catchError(error => {
         console.error('Batch upload error:', error);
         throw new Error(`Failed to upload images: ${error.message || 'Unknown error'}`);
+      })
+    );
+  }
+
+  /**
+   * Update Git reference with retry logic to handle race conditions
+   * If we get a 422 error, it means another operation updated the ref
+   * We retry with exponential backoff (up to 3 times)
+   */
+  private updateRefWithRetry(commitSha: string, headers: HttpHeaders, attempt: number = 1): Observable<any> {
+    const maxAttempts = 3;
+    const baseDelay = 500; // 500ms base delay
+
+    return this.http.patch<any>(
+      `${this.API_BASE}/repos/${this.owner}/${this.repo}/git/refs/heads/${this.branch}`,
+      { sha: commitSha },
+      { headers }
+    ).pipe(
+      catchError(error => {
+        // If 422 error (ref update conflict) and we haven't exceeded max attempts
+        if (error.status === 422 && attempt < maxAttempts) {
+          const delay = baseDelay * Math.pow(2, attempt - 1); // Exponential backoff
+          console.warn(`Git ref update failed (attempt ${attempt}/${maxAttempts}), retrying in ${delay}ms...`, error);
+
+          // Wait and retry
+          return timer(delay).pipe(
+            switchMap(() => this.updateRefWithRetry(commitSha, headers, attempt + 1))
+          );
+        }
+
+        // If not a 422 or exceeded max attempts, throw the error
+        console.error('Failed to update Git reference:', error);
+        return throwError(() => error);
       })
     );
   }

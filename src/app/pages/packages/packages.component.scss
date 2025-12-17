@@ -29,9 +29,9 @@
   h1 {
     font-size: 3rem;
     font-weight: 200;
-    color: #e6d7ff;
+    color: var(--light-purple);
     margin-bottom: 1rem;
-    background: linear-gradient(135deg, #e6d7ff, #c084fc);
+    background: var(--gradient-text);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -39,7 +39,7 @@
 
   p {
     font-size: 1.2rem;
-    color: #b8a9d1;
+    color: var(--text-muted);
     font-weight: 300;
   }
 
@@ -94,11 +94,11 @@
       }
 
       &.popular {
-        border-color: #c084fc;
+        border-color: var(--primary-purple);
         box-shadow: 0 8px 30px rgba(192, 132, 252, 0.2);
 
         .package-header {
-          background: linear-gradient(135deg, #c084fc, #8b5cf6);
+          background: var(--gradient-primary);
           padding: 0.5rem;
           text-align: center;
 
@@ -131,7 +131,7 @@
             display: none;
             background: rgba(192, 132, 252, 0.15);
             border: 2px solid rgba(192, 132, 252, 0.3);
-            color: #c084fc;
+            color: var(--primary-purple);
             width: 44px;
             height: 44px;
             min-width: 44px;
@@ -152,7 +152,7 @@
         }
 
         .package-category {
-          color: #c084fc;
+          color: var(--primary-purple);
           font-size: 0.9rem;
           font-weight: 500;
           letter-spacing: 1px;
@@ -161,7 +161,7 @@
         }
 
         .package-name {
-          color: #e6d7ff;
+          color: var(--light-purple);
           font-size: 1.8rem;
           font-weight: 300;
           margin-bottom: 1rem;
@@ -172,7 +172,7 @@
         }
 
         .package-price {
-          color: #e6d7ff;
+          color: var(--light-purple);
           font-size: 2.2rem;
           font-weight: 400;
         }
@@ -203,7 +203,7 @@
             gap: 0.75rem;
 
             .original-price {
-              color: #b8a9d1;
+              color: var(--text-muted);
               font-size: 1.5rem;
               font-weight: 300;
               text-decoration: line-through;
@@ -211,7 +211,7 @@
             }
 
             .promo-price {
-              color: #c084fc;
+              color: var(--primary-purple);
               font-size: 2.2rem;
               font-weight: 500;
               text-shadow: 0 0 20px rgba(192, 132, 252, 0.3);
@@ -220,7 +220,7 @@
         }
 
         .package-duration {
-          color: #b8a9d1;
+          color: var(--text-muted);
           font-size: 1rem;
           margin-bottom: 1.5rem;
         }
@@ -232,7 +232,7 @@
         }
 
         .package-description {
-          color: #b8a9d1;
+          color: var(--text-muted);
           line-height: 1.6;
           margin-bottom: 2rem;
           font-weight: 300;
@@ -244,7 +244,7 @@
           margin-bottom: 2rem;
 
           li {
-            color: #b8a9d1;
+            color: var(--text-muted);
             padding: 0.5rem 0;
             position: relative;
             padding-left: 1.5rem;
@@ -254,7 +254,7 @@
               content: '✓';
               position: absolute;
               left: 0;
-              color: #c084fc;
+              color: var(--primary-purple);
               font-weight: bold;
             }
           }
@@ -262,13 +262,13 @@
 
         .package-additional {
           background: rgba(192, 132, 252, 0.1);
-          border-left: 3px solid #c084fc;
+          border-left: 3px solid var(--primary-purple);
           padding: 1rem;
           margin-bottom: 2rem;
           border-radius: 0 8px 8px 0;
 
           p {
-            color: #e6d7ff;
+            color: var(--light-purple);
             margin: 0;
             font-size: 0.9rem;
             font-weight: 300;
@@ -278,7 +278,7 @@
         .package-btn {
           width: 100%;
           padding: 1rem;
-          background: linear-gradient(135deg, #c084fc, #8b5cf6);
+          background: var(--gradient-primary);
           color: white;
           border: none;
           border-radius: 8px;
@@ -446,7 +446,7 @@
     text-align: center;
     font-size: 2.5rem;
     font-weight: 200;
-    color: #e6d7ff;
+    color: var(--light-purple);
     margin-bottom: 3rem;
   }
 
@@ -469,21 +469,21 @@
       }
 
       h4 {
-        color: #e6d7ff;
+        color: var(--light-purple);
         font-size: 1.2rem;
         margin-bottom: 0.5rem;
         font-weight: 300;
       }
 
       p {
-        color: #b8a9d1;
+        color: var(--text-muted);
         font-size: 0.9rem;
         margin-bottom: 1rem;
         font-weight: 300;
       }
 
       .add-on-price {
-        color: #c084fc;
+        color: var(--primary-purple);
         font-weight: 500;
         font-size: 1.1rem;
       }
@@ -536,7 +536,7 @@
     text-align: center;
     font-size: 2.5rem;
     font-weight: 200;
-    color: #e6d7ff;
+    color: var(--light-purple);
     margin-bottom: 3rem;
   }
 
@@ -553,7 +553,7 @@
       .step-number {
         min-width: 50px;
         height: 50px;
-        background: linear-gradient(135deg, #c084fc, #8b5cf6);
+        background: var(--gradient-primary);
         color: white;
         border-radius: 50%;
         display: flex;
@@ -567,14 +567,14 @@
         flex: 1;
 
         h4 {
-          color: #e6d7ff;
+          color: var(--light-purple);
           font-size: 1.3rem;
           margin-bottom: 0.5rem;
           font-weight: 300;
         }
 
         p {
-          color: #b8a9d1;
+          color: var(--text-muted);
           line-height: 1.6;
           font-weight: 300;
         }
@@ -666,7 +666,7 @@
 
     .specialty-badge {
       display: inline-block;
-      background: linear-gradient(135deg, #c084fc, #8b5cf6);
+      background: var(--gradient-primary);
       color: white;
       padding: 0.5rem 1.5rem;
       border-radius: 20px;
@@ -680,9 +680,9 @@
     h2 {
       font-size: 2.5rem;
       font-weight: 200;
-      color: #e6d7ff;
+      color: var(--light-purple);
       margin-bottom: 1rem;
-      background: linear-gradient(135deg, #e6d7ff, #c084fc);
+      background: var(--gradient-text);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -693,7 +693,7 @@
     }
 
     .specialty-intro {
-      color: #b8a9d1;
+      color: var(--text-muted);
       font-size: 1.1rem;
       font-weight: 300;
       max-width: 700px;
@@ -752,7 +752,7 @@
     }
 
     .offering-category {
-      color: #c084fc;
+      color: var(--primary-purple);
       font-size: 0.85rem;
       font-weight: 500;
       letter-spacing: 1px;
@@ -762,7 +762,7 @@
     }
 
     .offering-name {
-      color: #e6d7ff;
+      color: var(--light-purple);
       font-size: 1.5rem;
       font-weight: 300;
       margin: 0;
@@ -774,7 +774,7 @@
     }
 
     .offering-price {
-      color: #e6d7ff;
+      color: var(--light-purple);
       font-size: 1.1rem;
       font-weight: 500;
       white-space: nowrap;
@@ -790,7 +790,7 @@
     }
 
     .offering-description {
-      color: #b8a9d1;
+      color: var(--text-muted);
       line-height: 1.6;
       margin-bottom: 1.5rem;
       font-weight: 300;
@@ -804,7 +804,7 @@
       flex: 1;
 
       li {
-        color: #b8a9d1;
+        color: var(--text-muted);
         padding: 0.625rem 0;
         position: relative;
         padding-left: 1.75rem;
@@ -815,7 +815,7 @@
           content: '✓';
           position: absolute;
           left: 0;
-          color: #c084fc;
+          color: var(--primary-purple);
           font-weight: bold;
           font-size: 1.1rem;
         }
@@ -826,7 +826,7 @@
       width: 100%;
       padding: 1rem;
       background: rgba(192, 132, 252, 0.2);
-      color: #e6d7ff;
+      color: var(--light-purple);
       border: 2px solid rgba(192, 132, 252, 0.5);
       border-radius: 8px;
       font-size: 0.95rem;
@@ -837,8 +837,8 @@
       margin-top: auto;
 
       &:hover {
-        background: linear-gradient(135deg, #c084fc, #8b5cf6);
-        border-color: #c084fc;
+        background: var(--gradient-primary);
+        border-color: var(--primary-purple);
         color: white;
         transform: translateY(-2px);
         box-shadow: 0 6px 20px rgba(192, 132, 252, 0.3);
@@ -864,13 +864,13 @@
   h2 {
     font-size: 2.5rem;
     font-weight: 200;
-    color: #e6d7ff;
+    color: var(--light-purple);
     margin-bottom: 1rem;
   }
 
   p {
     font-size: 1.2rem;
-    color: #b8a9d1;
+    color: var(--text-muted);
     margin-bottom: 2rem;
     font-weight: 300;
   }
@@ -885,7 +885,7 @@
 
   .contact-info {
     p {
-      color: #b8a9d1;
+      color: var(--text-muted);
       font-size: 1rem;
       margin: 0;
     }
@@ -932,7 +932,7 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #c084fc, #8b5cf6);
+  background: var(--gradient-primary);
   color: white;
 
   &:hover {
@@ -943,12 +943,12 @@
 
 .btn-secondary {
   background: transparent;
-  color: #e6d7ff;
-  border: 2px solid #e6d7ff;
+  color: var(--light-purple);
+  border: 2px solid var(--light-purple);
 
   &:hover {
-    background: #e6d7ff;
-    color: #1e1428;
+    background: var(--light-purple);
+    color: var(--dark-surface);
   }
 }
 

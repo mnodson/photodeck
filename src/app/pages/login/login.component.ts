@@ -1,13 +1,14 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Auth, signInWithEmailAndPassword, sendPasswordResetEmail } from '@angular/fire/auth';
 import { AuthService } from '../../services/auth.service';
 import { AnalyticsService } from '../../services/analytics.service';
 
 @Component({
   selector: 'app-login',
-  standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ReactiveFormsModule],
   template: `
     <div class="login-container">
       <div class="login-card">
@@ -20,6 +21,56 @@ import { AnalyticsService } from '../../services/analytics.service';
             {{ error() }}
           </div>
         }
+
+        @if (successMessage()) {
+          <div class="success-message">
+            {{ successMessage() }}
+          </div>
+        }
+
+        <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              formControlName="email"
+              placeholder="your@email.com"
+              [class.error]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched">
+            @if (loginForm.get('email')?.invalid && loginForm.get('email')?.touched) {
+              <span class="error-text">Please enter a valid email</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              formControlName="password"
+              placeholder="••••••••"
+              [class.error]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched">
+            @if (loginForm.get('password')?.invalid && loginForm.get('password')?.touched) {
+              <span class="error-text">Password is required</span>
+            }
+          </div>
+
+          <button
+            type="submit"
+            class="btn-primary"
+            [disabled]="loading()">
+            @if (loading()) {
+              <div class="spinner"></div>
+              <span>Signing in...</span>
+            } @else {
+              <span>Sign In</span>
+            }
+          </button>
+        </form>
+
+        <div class="divider">
+          <span>or</span>
+        </div>
 
         <button
           class="btn-google"
@@ -38,6 +89,14 @@ import { AnalyticsService } from '../../services/analytics.service';
             </svg>
             <span>Sign in with Google</span>
           }
+        </button>
+
+        <button
+          type="button"
+          class="btn-text"
+          (click)="forgotPassword()"
+          [disabled]="loading()">
+          Forgot password?
         </button>
 
         <p class="disclaimer">
@@ -62,7 +121,7 @@ import { AnalyticsService } from '../../services/analytics.service';
       border: 1px solid rgba(192, 132, 252, 0.2);
       padding: 3rem;
       border-radius: 16px;
-      max-width: 400px;
+      max-width: 420px;
       width: 100%;
       text-align: center;
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
@@ -99,6 +158,119 @@ import { AnalyticsService } from '../../services/analytics.service';
       border-radius: 8px;
       margin-bottom: 1.5rem;
       font-size: 0.9rem;
+      text-align: left;
+    }
+
+    .success-message {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      color: #4ade80;
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 1.5rem;
+      font-size: 0.9rem;
+      text-align: left;
+    }
+
+    form {
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group {
+      margin-bottom: 1.25rem;
+      text-align: left;
+    }
+
+    label {
+      display: block;
+      color: #e6d7ff;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.875rem 1rem;
+      background: rgba(30, 20, 40, 0.6);
+      border: 1px solid rgba(192, 132, 252, 0.3);
+      border-radius: 8px;
+      color: #e6d7ff;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+      box-sizing: border-box;
+
+      &::placeholder {
+        color: #8e7fa5;
+      }
+
+      &:focus {
+        outline: none;
+        border-color: #c084fc;
+        box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.1);
+      }
+
+      &.error {
+        border-color: #f87171;
+      }
+    }
+
+    .error-text {
+      display: block;
+      color: #f87171;
+      font-size: 0.8rem;
+      margin-top: 0.4rem;
+    }
+
+    .btn-primary {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      padding: 1rem 1.5rem;
+      background: linear-gradient(135deg, #c084fc, #9333ea);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+
+      &:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(192, 132, 252, 0.4);
+      }
+
+      &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+    }
+
+    .divider {
+      position: relative;
+      text-align: center;
+      margin: 1.5rem 0;
+
+      &::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: rgba(192, 132, 252, 0.2);
+      }
+
+      span {
+        position: relative;
+        background: rgba(30, 20, 40, 0.8);
+        padding: 0 1rem;
+        color: #8e7fa5;
+        font-size: 0.875rem;
+      }
     }
 
     .btn-google {
@@ -116,7 +288,7 @@ import { AnalyticsService } from '../../services/analytics.service';
       font-weight: 500;
       cursor: pointer;
       transition: all 0.3s ease;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1rem;
 
       svg {
         flex-shrink: 0;
@@ -133,11 +305,32 @@ import { AnalyticsService } from '../../services/analytics.service';
       }
     }
 
+    .btn-text {
+      background: none;
+      border: none;
+      color: #c084fc;
+      font-size: 0.9rem;
+      cursor: pointer;
+      padding: 0.5rem;
+      margin-bottom: 1rem;
+      transition: color 0.3s ease;
+
+      &:hover:not(:disabled) {
+        color: #e6d7ff;
+        text-decoration: underline;
+      }
+
+      &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+    }
+
     .spinner {
       width: 20px;
       height: 20px;
-      border: 2px solid #f3f3f3;
-      border-top: 2px solid #333;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top: 2px solid white;
       border-radius: 50%;
       animation: spin 1s linear infinite;
     }
@@ -155,17 +348,25 @@ import { AnalyticsService } from '../../services/analytics.service';
   `]
 })
 export class LoginComponent implements OnInit {
+  private fb = inject(FormBuilder);
+  private auth = inject(Auth);
+  private authService = inject(AuthService);
+  private router = inject(Router);
+  private analytics = inject(AnalyticsService);
+
   loading = signal(false);
   error = signal('');
+  successMessage = signal('');
 
-  constructor(
-    private authService: AuthService,
-    private router: Router,
-    private analytics: AnalyticsService
-  ) {
-    // If already authenticated, redirect to admin
+  loginForm = this.fb.nonNullable.group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required]]
+  });
+
+  constructor() {
+    // If already authenticated, redirect to appropriate dashboard
     if (this.authService.isAuthenticated()) {
-      this.router.navigate(['/gallery-admin']);
+      this.redirectToDashboard();
     }
   }
 
@@ -173,22 +374,151 @@ export class LoginComponent implements OnInit {
     this.analytics.trackPageView('login');
   }
 
+  async onSubmit() {
+    if (this.loginForm.invalid) {
+      this.loginForm.markAllAsTouched();
+      return;
+    }
+
+    this.loading.set(true);
+    this.error.set('');
+    this.successMessage.set('');
+
+    const { email, password } = this.loginForm.getRawValue();
+
+    try {
+      await signInWithEmailAndPassword(this.auth, email, password);
+      this.analytics.trackAdminLogin(true);
+
+      // Flag to prevent duplicate redirects
+      let hasRedirected = false;
+
+      // Wait for auth state to be fully loaded before redirecting
+      const checkAuthLoaded = setInterval(() => {
+        if (!hasRedirected && !this.authService.loading() && this.authService.isAuthenticated()) {
+          hasRedirected = true;
+          clearInterval(checkAuthLoaded);
+          this.redirectToDashboard();
+        }
+      }, 100);
+
+      // Timeout after 5 seconds
+      const timeout = setTimeout(() => {
+        clearInterval(checkAuthLoaded);
+        if (!hasRedirected) {
+          if (this.authService.isAuthenticated()) {
+            hasRedirected = true;
+            this.redirectToDashboard();
+          } else {
+            this.error.set('Authentication timed out. Please try again.');
+            this.loading.set(false);
+          }
+        }
+      }, 5000);
+    } catch (error: any) {
+      console.error('Login error:', error);
+
+      let errorMessage = 'Failed to sign in. ';
+      if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+        errorMessage += 'Invalid email or password.';
+      } else if (error.code === 'auth/invalid-email') {
+        errorMessage += 'Invalid email address.';
+      } else if (error.code === 'auth/user-disabled') {
+        errorMessage += 'This account has been disabled.';
+      } else if (error.code === 'auth/too-many-requests') {
+        errorMessage += 'Too many failed attempts. Please try again later.';
+      } else {
+        errorMessage += error.message || 'Please try again.';
+      }
+
+      this.error.set(errorMessage);
+      this.loading.set(false);
+      this.analytics.trackAdminLogin(false);
+      this.analytics.trackError(error.message || 'Login failed', 'admin_login');
+    }
+  }
+
   async signInWithGoogle() {
     this.loading.set(true);
     this.error.set('');
+    this.successMessage.set('');
 
     try {
       await this.authService.signInWithGoogle();
-      // Track successful login
       this.analytics.trackAdminLogin(true);
-      // Redirect to admin page
-      this.router.navigate(['/gallery-admin']);
+
+      // Flag to prevent duplicate redirects
+      let hasRedirected = false;
+
+      // Wait for auth state to be fully loaded before redirecting
+      const checkAuthLoaded = setInterval(() => {
+        if (!hasRedirected && !this.authService.loading() && this.authService.isAuthenticated()) {
+          hasRedirected = true;
+          clearInterval(checkAuthLoaded);
+          this.redirectToDashboard();
+        }
+      }, 100);
+
+      // Timeout after 5 seconds
+      const timeout = setTimeout(() => {
+        clearInterval(checkAuthLoaded);
+        if (!hasRedirected) {
+          if (this.authService.isAuthenticated()) {
+            hasRedirected = true;
+            this.redirectToDashboard();
+          } else {
+            this.error.set('Authentication timed out. Please try again.');
+            this.loading.set(false);
+          }
+        }
+      }, 5000);
     } catch (error: any) {
-      this.error.set(error.message || 'Failed to sign in. Please try again.');
+      this.error.set(error.message || 'Failed to sign in with Google. Please try again.');
       this.loading.set(false);
-      // Track failed login
       this.analytics.trackAdminLogin(false);
-      this.analytics.trackError(error.message || 'Login failed', 'admin_login');
+      this.analytics.trackError(error.message || 'Google login failed', 'admin_login');
+    }
+  }
+
+  async forgotPassword() {
+    const email = this.loginForm.get('email')?.value;
+
+    if (!email || !this.loginForm.get('email')?.valid) {
+      this.error.set('Please enter a valid email address first.');
+      this.loginForm.get('email')?.markAsTouched();
+      return;
+    }
+
+    this.loading.set(true);
+    this.error.set('');
+    this.successMessage.set('');
+
+    try {
+      await sendPasswordResetEmail(this.auth, email);
+      this.successMessage.set('Password reset email sent! Check your inbox for instructions.');
+      this.loading.set(false);
+    } catch (error: any) {
+      console.error('Password reset error:', error);
+
+      let errorMessage = 'Failed to send password reset email. ';
+      if (error.code === 'auth/user-not-found') {
+        errorMessage += 'No account found with this email.';
+      } else if (error.code === 'auth/invalid-email') {
+        errorMessage += 'Invalid email address.';
+      } else {
+        errorMessage += error.message || 'Please try again.';
+      }
+
+      this.error.set(errorMessage);
+      this.loading.set(false);
+    }
+  }
+
+  private redirectToDashboard() {
+    if (this.authService.isSuperAdmin()) {
+      this.router.navigate(['/super-admin']);
+    } else {
+      this.router.navigate(['/gallery-admin']);
     }
   }
 }

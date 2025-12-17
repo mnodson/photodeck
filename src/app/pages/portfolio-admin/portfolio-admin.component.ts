@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { PortfolioAdminService } from '../../services/portfolio-admin.service';
 import { ImageService } from '../../services/image.service';
-import { GithubUploadService, UploadResult } from '../../services/github-upload.service';
+import { FirebaseStorageService, StorageUploadResult } from '../../services/firebase-storage.service';
 import { AuthService } from '../../services/auth.service';
 import { AnalyticsService } from '../../services/analytics.service';
 import { ContactMessageService } from '../../services/contact-message.service';
@@ -437,7 +437,7 @@ export class PortfolioAdminComponent implements OnInit {
   authService = inject(AuthService);
   private portfolioService = inject(PortfolioAdminService);
   private imageService = inject(ImageService);
-  private githubUploadService = inject(GithubUploadService);
+  private firebaseStorageService = inject(FirebaseStorageService);
   private router = inject(Router);
   private analyticsService = inject(AnalyticsService);
   private contactMessageService = inject(ContactMessageService);
@@ -736,12 +736,23 @@ export class PortfolioAdminComponent implements OnInit {
       return;
     }
 
-    const folderPath = `portfolio/${category.folder}`;
+    // Get tenant ID from auth service
+    const tenantId = this.authService.userProfile()?.tenantId;
+    if (!tenantId) {
+      this.uploadError.set('Tenant ID not found. Please log in again.');
+      this.uploading.set(false);
+      return;
+    }
 
-    this.uploadProgress.set(`Uploading ${this.selectedFiles().length} images to respository...`);
+    this.uploadProgress.set(`Uploading ${this.selectedFiles().length} images to Firebase Storage...`);
 
-    this.githubUploadService.uploadImagesToCustomPath(this.selectedFiles(), folderPath).subscribe({
-      next: (results: UploadResult[]) => {
+    // Upload to Firebase Storage with tenant isolation
+    this.firebaseStorageService.uploadPortfolioImages(
+      this.selectedFiles(),
+      tenantId,
+      category.folder
+    ).subscribe({
+      next: (results: StorageUploadResult[]) => {
         this.uploadProgress.set('Creating database records...');
         this.createFirestoreRecords(results, category.value);
       },
@@ -754,7 +765,7 @@ export class PortfolioAdminComponent implements OnInit {
     });
   }
 
-  private createFirestoreRecords(uploadResults: UploadResult[], category: PortfolioCategory): void {
+  private createFirestoreRecords(uploadResults: StorageUploadResult[], category: PortfolioCategory): void {
     const requests: CreatePortfolioImageRequest[] = uploadResults.map((result, index) => ({
       category,
       filename: result.filename,

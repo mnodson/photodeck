@@ -1,0 +1,24 @@
+<section class="text-content-block" [class]="columnClass + ' ' + alignmentClass + ' ' + maxWidthClass + ' ' + paddingTopClass + ' ' + paddingBottomClass + ' ' + marginTopClass + ' ' + marginBottomClass">
+  <div class="container" [class.card-mode]="hasCardStyle" [style]="cardStyles">
+    <!-- Heading -->
+    @if (config.heading) {
+      @switch (headingLevel) {
+        @case ('h1') {
+          <h1 class="content-heading">{{ config.heading }}</h1>
+        }
+        @case ('h2') {
+          <h2 class="content-heading">{{ config.heading }}</h2>
+        }
+        @case ('h3') {
+          <h3 class="content-heading">{{ config.heading }}</h3>
+        }
+        @case ('h4') {
+          <h4 class="content-heading">{{ config.heading }}</h4>
+        }
+      }
+    }
+
+    <!-- Rich Text Content -->
+    <div class="content-body" [innerHTML]="sanitizedContent"></div>
+  </div>
+</section>

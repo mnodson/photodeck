@@ -1,0 +1,262 @@
+.page-renderer-container {
+  min-height: 100vh;
+  width: 100%;
+}
+
+.page-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  color: var(--light-purple);
+
+  .spinner {
+    width: 50px;
+    height: 50px;
+    border: 4px solid rgba(192, 132, 252, 0.2);
+    border-top-color: var(--primary-purple);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 1.5rem;
+  }
+
+  p {
+    font-size: 1.1rem;
+    font-weight: 300;
+    color: var(--text-muted);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.page-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  text-align: center;
+  padding: 2rem;
+
+  h1 {
+    font-size: 4rem;
+    font-weight: 200;
+    color: var(--light-purple);
+    margin-bottom: 1rem;
+    background: var(--gradient-text);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  p {
+    font-size: 1.3rem;
+    color: var(--text-muted);
+    margin-bottom: 2.5rem;
+    font-weight: 300;
+    max-width: 600px;
+  }
+
+  .btn-primary {
+    padding: 1rem 2.5rem;
+    background: var(--gradient-primary);
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    transition: all 0.3s ease;
+    display: inline-block;
+
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(192, 132, 252, 0.4);
+    }
+  }
+}
+
+.page-content {
+  width: 100%;
+  padding-top: 4rem; // Account for fixed navigation
+
+  // Apply theme variables
+  // background-color: var(--page-bg-color, transparent);
+  // color: var(--page-text-color, inherit);
+  // font-family: var(--page-font-family, inherit);
+  // font-size: var(--page-font-size, inherit);
+  min-height: 100vh;
+
+  // Apply to headings
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--page-heading-color, inherit);
+    font-family: var(--page-heading-font-family, inherit);
+  }
+
+  // Apply border radius to common elements
+  button, .card, .block {
+    border-radius: var(--page-border-radius, 8px);
+  }
+}
+
+// Row containers (full-width with row styling)
+.page-row {
+  width: 100%;
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  // Full viewport height mode
+  &.full-height {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+
+    // Vertical alignment options
+    &.align-top {
+      justify-content: flex-start;
+    }
+
+    &.align-center {
+      justify-content: center;
+    }
+
+    &.align-bottom {
+      justify-content: flex-end;
+    }
+  }
+}
+
+// Row content (comfortable container width)
+.page-row-content {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 2rem;
+
+  // Grid row styling
+  .grid-row {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 1rem;
+    margin-bottom: 2rem;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+
+    .grid-block-wrapper {
+      width: 100%;
+      box-sizing: border-box;
+
+      // Blocks fill their grid cells
+      // Individual blocks (like pricing cards) handle their own internal alignment
+    }
+  }
+}
+
+// Responsive adjustments
+@media (max-width: 1024px) {
+  .page-row-content {
+    .grid-row {
+      gap: 1.5rem;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .page-row-content {
+    padding: 0 1rem;
+
+    .grid-row {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+
+      .grid-block-wrapper {
+        // Override grid positioning on mobile - all blocks full width
+        grid-column: 1 / -1 !important;
+      }
+    }
+  }
+}
+
+.page-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  text-align: center;
+  padding: 4rem 2rem;
+
+  h2 {
+    font-size: 2.5rem;
+    font-weight: 300;
+    color: var(--light-purple);
+    margin-bottom: 1rem;
+  }
+
+  p {
+    font-size: 1.2rem;
+    color: var(--text-muted);
+    font-weight: 300;
+  }
+}
+
+// Responsive design
+@media (max-width: 1024px) {
+  .grid-layout-container {
+    .grid-row {
+      flex-wrap: wrap;
+      gap: 1.5rem;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .page-content {
+    padding-top: 3rem;
+  }
+
+  .grid-layout-container {
+    padding: 1rem;
+
+    .grid-row {
+      flex-direction: column;
+      gap: 1rem;
+      margin-bottom: 1rem;
+
+      .grid-block-wrapper {
+        // Override flex basis on mobile - all blocks full width
+        flex: 0 0 100% !important;
+      }
+    }
+  }
+
+  .page-error {
+    h1 {
+      font-size: 3rem;
+    }
+
+    p {
+      font-size: 1.1rem;
+    }
+  }
+
+  .page-empty {
+    h2 {
+      font-size: 2rem;
+    }
+
+    p {
+      font-size: 1rem;
+    }
+  }
+}

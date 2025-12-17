@@ -16,10 +16,15 @@ export class ImageService {
 
   /**
    * Get the full URL for an image
-   * @param path - Relative path to the image (e.g., 'portraits/portrait-1/hero.jpg')
+   * @param path - Relative path to the image (e.g., 'portraits/portrait-1/hero.jpg') or absolute URL
    * @returns Full URL to the image
    */
   getImageUrl(path: string): string {
+    // If path is already an absolute URL (from asset library or external source), return as-is
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return path;
+    }
+
     // Remove leading slash if present to avoid double slashes
     const cleanPath = path.startsWith('/') ? path.substring(1) : path;
     return `${this.baseUrl}/${cleanPath}`;
@@ -28,10 +33,15 @@ export class ImageService {
   /**
    * Get thumbnail URL for an image
    * Assumes thumbnails are stored in a 'thumbnails' folder with the same structure
-   * @param path - Relative path to the original image
+   * @param path - Relative path to the original image or absolute URL
    * @returns URL to the thumbnail version
    */
   getThumbnailUrl(path: string): string {
+    // If path is already an absolute URL, return as-is (no thumbnail available)
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return path;
+    }
+
     const cleanPath = path.startsWith('/') ? path.substring(1) : path;
     return `${this.baseUrl}/_thumbnails/${cleanPath}`;
   }

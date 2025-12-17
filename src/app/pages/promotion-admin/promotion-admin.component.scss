@@ -1,6 +1,6 @@
 .promotion-admin-container {
-  padding: calc(80px + 60px + 2rem) 2rem 3rem; // Main nav (80px) + Sub nav (60px) + padding
-  max-width: 1200px;
+  padding: calc(80px + 50px + 2rem) 2rem 3rem; // Main nav (80px) + Sub nav (60px) + padding
+  max-width: 1400px;
   margin: 0 auto;
 
   @media (max-width: 768px) {
@@ -15,6 +15,7 @@
   margin-bottom: 3rem;
   flex-wrap: wrap;
   gap: 1.5rem;
+  padding-top: 1.5rem;
 
   .header-content {
     flex: 1;
@@ -200,6 +201,27 @@
 
   &:hover {
     color: #c084fc;
+  }
+}
+
+.no-packages-message {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin-top: 0.5rem;
+  text-align: center;
+
+  p {
+    color: #f87171;
+    font-weight: 500;
+    margin: 0 0 0.5rem 0;
+  }
+
+  small {
+    color: #b8a9d1;
+    font-size: 0.9rem;
+    line-height: 1.5;
   }
 }
 

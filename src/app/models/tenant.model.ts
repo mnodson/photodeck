@@ -1,0 +1,308 @@
+import { Timestamp } from '@angular/fire/firestore';
+
+/**
+ * Represents a photographer/business tenant in the multi-tenant system
+ */
+export interface Tenant {
+  /** Firestore document ID */
+  id: string;
+
+  /** Firebase Auth UID - links tenant to their authentication user (one-to-one) */
+  userId?: string;
+
+  /** URL-friendly identifier (e.g., 'recreate-studio') */
+  slug: string;
+
+  /** Display name for the business */
+  businessName: string;
+
+  /** Primary custom domain (e.g., 'johndoe.com') */
+  domain: string;
+
+  /** Alternative domains/subdomains */
+  subdomains?: string[];
+
+  /** Primary photographer/owner email */
+  ownerEmail: string;
+
+  /** Owner's full name */
+  ownerName: string;
+
+  /** Contact email (may differ from owner) */
+  contactEmail: string;
+
+  /** Contact phone number */
+  contactPhone?: string;
+
+  /** Current tenant status */
+  status: 'active' | 'inactive' | 'trial' | 'suspended';
+
+  /** Subscription tier */
+  subscriptionTier: 'basic' | 'premium' | 'enterprise';
+
+  /** Email allowlist for admin access to this tenant */
+  adminEmails: string[];
+
+  /** Reference to tenant-theme document (optional) */
+  themeId?: string;
+
+  /** Feature flags and limits */
+  features?: {
+    maxGalleries: number;
+    maxStorageGB: number;
+    maxPages?: number; // Custom page limit (defaults: basic=3, premium=10, enterprise=50)
+    customDomain: boolean;
+    analyticsEnabled: boolean;
+    promotionsEnabled: boolean;
+  };
+
+  /** Trial expiration date (if applicable) */
+  trialExpiresAt?: Date | Timestamp;
+
+  /** Tenant metadata */
+  metadata?: {
+    timezone?: string;
+    language?: string;
+    businessType?: string;
+  };
+
+  /** Creation timestamp */
+  createdAt: Date | Timestamp;
+
+  /** Last update timestamp */
+  updatedAt: Date | Timestamp;
+}
+
+/**
+ * Theme configuration for a tenant
+ */
+export interface TenantTheme {
+  /** Firestore document ID (usually matches tenantId) */
+  id: string;
+
+  /** Reference to parent tenant */
+  tenantId: string;
+
+  /** Logo configuration */
+  logo?: {
+    /** Primary logo URL */
+    url: string;
+    /** Dark mode variant URL */
+    darkUrl?: string;
+    /** Logo width in pixels */
+    width?: number;
+    /** Logo height in pixels */
+    height?: number;
+  };
+
+  /** Favicon configuration */
+  favicon?: {
+    /** Favicon URL */
+    url: string;
+    /** MIME type (e.g., 'image/png', 'image/x-icon') */
+    type: string;
+  };
+
+  /** Color palette - maps to CSS variables */
+  colors: {
+    /** Primary brand color (--primary-purple) */
+    primaryPurple?: string;
+    /** Secondary brand color (--secondary-purple) */
+    secondaryPurple?: string;
+    /** Light accent color (--light-purple) */
+    lightPurple?: string;
+    /** Muted text color (--muted-purple) */
+    mutedPurple?: string;
+    /** Dark background (--dark-bg) */
+    darkBg?: string;
+    /** Dark surface (--dark-surface) */
+    darkSurface?: string;
+    /** Alternate dark surface (--dark-surface-alt) */
+    darkSurfaceAlt?: string;
+    /** Light text color (--text-light) */
+    textLight?: string;
+    /** Muted text color (--text-muted) */
+    textMuted?: string;
+    /** Primary gradient (--gradient-primary) */
+    gradientPrimary?: string;
+    /** Text gradient (--gradient-text) */
+    gradientText?: string;
+  };
+
+  /** Typography configuration */
+  fonts?: {
+    /** Primary font (body text) */
+    primary?: {
+      /** Font family name */
+      family: string;
+      /** Google Fonts import URL */
+      googleFontsUrl?: string;
+      /** Font weights to load */
+      weights?: number[];
+    };
+    /** Decorative font (headings, special text) */
+    decorative?: {
+      /** Font family name */
+      family: string;
+      /** Google Fonts import URL */
+      googleFontsUrl?: string;
+      /** Font weights to load */
+      weights?: number[];
+    };
+  };
+
+  /** Custom CSS to inject */
+  customCss?: string;
+
+  /** Layout preferences */
+  layout?: {
+    /** Navigation style variant */
+    navigationStyle?: 'default' | 'minimal' | 'sidebar';
+    /** Hero image URL for home page */
+    heroImageUrl?: string;
+  };
+
+  /** SEO metadata */
+  seo?: {
+    /** Site title for <title> tag */
+    title: string;
+    /** Meta description */
+    description: string;
+    /** Meta keywords */
+    keywords?: string[];
+    /** Open Graph image URL */
+    ogImage?: string;
+  };
+
+  /** Social media links */
+  social?: {
+    instagram?: string;
+    facebook?: string;
+    pinterest?: string;
+    twitter?: string;
+    website?: string;
+  };
+
+  /** Creation timestamp */
+  createdAt: Date | Timestamp;
+
+  /** Last update timestamp */
+  updatedAt: Date | Timestamp;
+}
+
+/**
+ * User role enumeration
+ */
+export enum UserRole {
+  /** Platform super administrator */
+  SUPER_ADMIN = 'super-admin',
+  /** Tenant administrator (photographer) */
+  TENANT_ADMIN = 'tenant-admin',
+  /** Tenant user (future: staff, editors) */
+  TENANT_USER = 'tenant-user'
+}
+
+/**
+ * User profile with role and tenant context
+ */
+export interface UserProfile {
+  /** Firebase Auth UID */
+  uid: string;
+
+  /** User email */
+  email: string;
+
+  /** User role */
+  role: UserRole;
+
+  /** Tenant ID (null for super admins) */
+  tenantId?: string;
+
+  /** Multiple tenant access (future multi-tenant support) */
+  tenantIds?: string[];
+
+  /** Additional permissions */
+  permissions?: string[];
+}
+
+/**
+ * Super admin user in super-admins collection
+ */
+export interface SuperAdmin {
+  /** Firestore document ID (usually Firebase Auth UID) */
+  id: string;
+
+  /** Admin email address */
+  email: string;
+
+  /** Admin full name */
+  name: string;
+
+  /** Admin permissions */
+  permissions: {
+    canCreateTenants: boolean;
+    canDeleteTenants: boolean;
+    canViewAllAnalytics: boolean;
+    canManageBilling: boolean;
+  };
+
+  /** Creation timestamp */
+  createdAt: Date | Timestamp;
+}
+
+/**
+ * Tenant statistics (for admin dashboards)
+ */
+export interface TenantStats {
+  /** Total number of galleries */
+  totalGalleries: number;
+
+  /** Active galleries count */
+  activeGalleries: number;
+
+  /** Total gallery views */
+  totalViews: number;
+
+  /** Total contact messages */
+  totalMessages: number;
+
+  /** Unread messages count */
+  unreadMessages: number;
+
+  /** Total portfolio images */
+  totalImages: number;
+
+  /** Active promotions count */
+  activePromotions: number;
+
+  /** Storage usage in bytes */
+  storageUsedBytes?: number;
+}
+
+/**
+ * Data transfer object for creating a new tenant
+ */
+export interface CreateTenantRequest {
+  userId?: string; // Firebase Auth UID (created during tenant creation)
+  slug: string;
+  businessName: string;
+  domain: string;
+  ownerEmail: string;
+  ownerName: string;
+  contactEmail: string;
+  contactPhone?: string;
+  status: 'active' | 'trial';
+  subscriptionTier: 'basic' | 'premium' | 'enterprise';
+  adminEmails: string[];
+}
+
+/**
+ * Data transfer object for updating tenant theme
+ */
+export interface UpdateThemeRequest {
+  colors?: Partial<TenantTheme['colors']>;
+  fonts?: Partial<TenantTheme['fonts']>;
+  customCss?: string;
+  seo?: Partial<TenantTheme['seo']>;
+  social?: Partial<TenantTheme['social']>;
+}

@@ -5,6 +5,9 @@ export interface PersonalGallery {
   /** Unique identifier for the gallery */
   id: string;
 
+  /** Tenant/photographer ID (for multi-tenant isolation) */
+  tenantId: string;
+
   /** Gallery title/name */
   title: string;
 
@@ -164,6 +167,9 @@ export type PortfolioCategory =
 export interface PortfolioImage {
   /** Unique identifier for the image */
   id: string;
+
+  /** Tenant/photographer ID (for multi-tenant isolation) */
+  tenantId: string;
 
   /** Category the image belongs to */
   category: PortfolioCategory;

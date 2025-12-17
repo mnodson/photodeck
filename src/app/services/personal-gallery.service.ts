@@ -24,6 +24,7 @@ import {
   GalleryQueryOptions,
   GalleryStats
 } from '../models/gallery.model';
+import { TenantService } from './tenant.service';
 
 /**
  * Service for managing personal galleries with Firebase Firestore
@@ -34,6 +35,7 @@ import {
 })
 export class PersonalGalleryService {
   private firestore = inject(Firestore);
+  private tenantService = inject(TenantService);
   private readonly COLLECTION_NAME = 'personal-galleries';
   private readonly SHARE_TOKEN_LENGTH = 12;
 
@@ -47,6 +49,12 @@ export class PersonalGalleryService {
 
   private async createGalleryAsync(request: CreateGalleryRequest): Promise<CreateGalleryResponse> {
     try {
+      // Get current tenant ID
+      const currentTenant = this.tenantService.currentTenant();
+      if (!currentTenant) {
+        throw new Error('No tenant context available');
+      }
+
       // Generate unique share token
       const shareToken = await this.generateUniqueShareToken();
 
@@ -58,6 +66,7 @@ export class PersonalGalleryService {
       // Create gallery object
       const gallery: PersonalGallery = {
         id: '', // Will be set after doc creation
+        tenantId: currentTenant.id,
         title: request.title,
         description: request.description,
         clientName: request.clientName,
@@ -176,8 +185,17 @@ export class PersonalGalleryService {
 
   private async queryGalleriesAsync(options: GalleryQueryOptions): Promise<PersonalGallery[]> {
     try {
+      // Get current tenant ID
+      const currentTenant = this.tenantService.currentTenant();
+      if (!currentTenant) {
+        throw new Error('No tenant context available');
+      }
+
       const galleriesRef = collection(this.firestore, this.COLLECTION_NAME);
       const constraints: QueryConstraint[] = [];
+
+      // TENANT ISOLATION: Always filter by tenant ID
+      constraints.push(where('tenantId', '==', currentTenant.id));
 
       // Apply filters
       if (options.activeOnly) {
@@ -510,6 +528,7 @@ export class PersonalGalleryService {
   private convertFromFirestoreData(data: DocumentData, id: string): PersonalGallery {
     return {
       id,
+      tenantId: data['tenantId'],
       title: data['title'],
       description: data['description'],
       clientName: data['clientName'],

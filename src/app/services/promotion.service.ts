@@ -8,24 +8,39 @@ import {
   updateDoc,
   deleteDoc,
   Timestamp,
+  query,
+  where,
 } from '@angular/fire/firestore';
 import { Observable, map } from 'rxjs';
 import { Promotion, PromotionSummary, PackageWithPromotion } from '../models/promotion.model';
+import { TenantService } from './tenant.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class PromotionService {
   private firestore = inject(Firestore);
+  private tenantService = inject(TenantService);
   private promotionsCollection = collection(this.firestore, 'promotions');
 
   constructor() {}
 
   /**
-   * Get all promotions from Firestore
+   * Get all promotions from Firestore (tenant-scoped)
    */
   getAllPromotions(): Observable<Promotion[]> {
-    return collectionData(this.promotionsCollection, { idField: 'id' }).pipe(
+    const currentTenant = this.tenantService.currentTenant();
+    if (!currentTenant) {
+      throw new Error('No tenant context available');
+    }
+
+    // TENANT ISOLATION: Filter by tenant ID
+    const q = query(
+      this.promotionsCollection,
+      where('tenantId', '==', currentTenant.id)
+    );
+
+    return collectionData(q, { idField: 'id' }).pipe(
       map((promotions: any[]) =>
         promotions.map((promo) => this.convertTimestamps(promo))
       )
@@ -70,7 +85,7 @@ export class PromotionService {
    * Calculate promotional pricing for a package
    */
   calculatePromotionalPrice(
-    packageId: number,
+    packageId: string | number,
     originalPrice: number,
     activePromotions: Promotion[]
   ): PackageWithPromotion {
@@ -79,9 +94,12 @@ export class PromotionService {
       hasPromotion: false,
     };
 
+    // Normalize packageId to string for comparison
+    const normalizedId = String(packageId);
+
     // Find applicable promotion for this package
     const applicablePromotion = activePromotions.find((promo) => {
-      return promo.isSiteWide || promo.targetPackageIds?.includes(packageId);
+      return promo.isSiteWide || promo.targetPackageIds?.includes(normalizedId);
     });
 
     if (!applicablePromotion) {
@@ -115,11 +133,18 @@ export class PromotionService {
    * Create a new promotion
    */
   async createPromotion(
-    promotion: Omit<Promotion, 'id' | 'createdAt' | 'updatedAt'>
+    promotion: Omit<Promotion, 'id' | 'createdAt' | 'updatedAt' | 'tenantId'>
   ): Promise<string> {
+    // Get current tenant ID
+    const currentTenant = this.tenantService.currentTenant();
+    if (!currentTenant) {
+      throw new Error('No tenant context available');
+    }
+
     const now = new Date();
     const promoData = {
       ...promotion,
+      tenantId: currentTenant.id,
       createdAt: Timestamp.fromDate(now),
       updatedAt: Timestamp.fromDate(now),
       startDate: Timestamp.fromDate(new Date(promotion.startDate)),

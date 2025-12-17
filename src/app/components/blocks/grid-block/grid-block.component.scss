@@ -1,0 +1,30 @@
+.grid-block {
+  width: 100%;
+}
+
+.grid-child {
+  min-width: 0; // Prevent grid blowout from long content
+}
+
+// Responsive: collapse to single column on mobile
+@media (max-width: 768px) {
+  .grid-block {
+    display: block !important;
+  }
+
+  .grid-child {
+    margin-bottom: 1rem;
+
+    // Reset any explicit grid placement on mobile
+    grid-column: auto !important;
+    grid-row: auto !important;
+    grid-column-start: auto !important;
+    grid-column-end: auto !important;
+    grid-row-start: auto !important;
+    grid-row-end: auto !important;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { PersonalGalleryService } from '../../services/personal-gallery.service';
 import { ImageService } from '../../services/image.service';
-import { GithubUploadService } from '../../services/github-upload.service';
+import { FirebaseStorageService } from '../../services/firebase-storage.service';
 import { AuthService } from '../../services/auth.service';
 import { AnalyticsService } from '../../services/analytics.service';
 import { ContactMessageService } from '../../services/contact-message.service';
@@ -813,7 +813,7 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
   constructor(
     private galleryService: PersonalGalleryService,
     public imageService: ImageService,
-    private githubUploadService: GithubUploadService,
+    private firebaseStorageService: FirebaseStorageService,
     public authService: AuthService,
     private analytics: AnalyticsService,
     private router: Router,
@@ -916,7 +916,7 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
     const validFiles: File[] = [];
 
     for (const file of files) {
-      const validation = this.githubUploadService.validateImageFile(file);
+      const validation = this.firebaseStorageService.validateImageFile(file);
       if (validation.valid) {
         validFiles.push(file);
       } else {
@@ -1085,13 +1085,29 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
     this.uploading.set(true);
     this.uploadProgress.set('Uploading images...');
 
-    // Upload images to GitHub as a single commit
-    this.githubUploadService.uploadImages(this.selectedFiles(), this.newGallery.clientName!).subscribe({
+    // Get tenant ID from auth service
+    const tenantId = this.authService.userProfile()?.tenantId;
+    if (!tenantId) {
+      this.showToastMessage('Tenant ID not found. Please log in again.');
+      this.creating.set(false);
+      this.uploading.set(false);
+      return;
+    }
+
+    // Generate a temporary gallery ID for storage organization
+    const tempGalleryId = `gallery-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+
+    // Upload images to Firebase Storage with tenant isolation
+    this.firebaseStorageService.uploadGalleryImages(
+      this.selectedFiles(),
+      tenantId,
+      tempGalleryId
+    ).subscribe({
       next: (uploadResults) => {
         this.uploadProgress.set('Creating gallery...');
 
-        // Extract image paths from upload results
-        const imageUrls = uploadResults.map(result => result.path);
+        // Extract image URLs from upload results (full download URLs)
+        const imageUrls = uploadResults.map(result => result.url);
 
         // Set the hero image URL based on selected index
         const heroImageUrl = imageUrls[this.selectedHeroIndex()];

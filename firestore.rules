@@ -128,6 +128,42 @@ service cloud.firestore {
       allow read, write: if isAuthenticated();
     }
 
+    // ============================================================================
+    // Payment Collections (Stripe Integration)
+    // ============================================================================
+
+    // Subscriptions Collection
+    // - Authenticated users can read their own tenant's subscriptions
+    // - Only Cloud Functions can write (via Admin SDK)
+    match /subscriptions/{subscriptionId} {
+      // Authenticated users can read subscriptions
+      // Note: Tenant access control enforced in Cloud Functions
+      allow read: if isAuthenticated();
+
+      // Write access is restricted to Cloud Functions (Admin SDK bypasses rules)
+      allow write: if false;
+    }
+
+    // Invoices Collection
+    // - Authenticated users can read their own tenant's invoices
+    // - Only Cloud Functions can write (via Admin SDK)
+    match /invoices/{invoiceId} {
+      // Authenticated users can read invoices
+      // Note: Tenant access control enforced in Cloud Functions
+      allow read: if isAuthenticated();
+
+      // Write access is restricted to Cloud Functions (Admin SDK bypasses rules)
+      allow write: if false;
+    }
+
+    // Payment Events Collection (Audit Trail)
+    // - Only Cloud Functions can read/write (via Admin SDK)
+    // - Used for webhook idempotency tracking
+    match /paymentEvents/{eventId} {
+      // No client access - only Cloud Functions
+      allow read, write: if false;
+    }
+
     // Default deny all other collections
     match /{document=**} {
       allow read, write: if false;

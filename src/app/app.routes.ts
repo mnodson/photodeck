@@ -1,9 +1,23 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { superAdminGuard } from './guards/super-admin.guard';
+import { platformGuard, tenantGuard } from './guards/platform.guard';
+import { subscriptionGuard } from './guards/subscription.guard';
 
 export const routes: Routes = [
+  // Platform landing page (only for platform tenant)
+  // Uses canMatch so it skips to next route if not platform tenant
+  {
+    path: '',
+    loadComponent: () => import('./pages/platform/platform-landing.component').then(m => m.PlatformLandingComponent),
+    canMatch: [platformGuard],
+    pathMatch: 'full'
+  },
+
+  // Tenant home page redirect (for regular tenants)
   { path: '', redirectTo: '/home', pathMatch: 'full' },
+
+  // Tenant public pages
   {
     path: 'home',
     loadComponent: () => import('./pages/page-renderer/page-renderer.component').then(m => m.PageRendererComponent),
@@ -26,50 +40,73 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./pages/login/login.component').then(m => m.LoginComponent)
   },
+  // Billing pages - accessible without active subscription (so users can subscribe)
+  {
+    path: 'billing',
+    loadComponent: () => import('./pages/billing/billing.component').then(m => m.BillingComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'billing/success',
+    loadComponent: () => import('./pages/billing/checkout-success.component').then(m => m.CheckoutSuccessComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'billing/canceled',
+    loadComponent: () => import('./pages/billing/checkout-canceled.component').then(m => m.CheckoutCanceledComponent),
+    canActivate: [authGuard]
+  },
+
+  // Admin pages - require active subscription
   {
     path: 'gallery-admin',
     loadComponent: () => import('./pages/gallery-admin/gallery-admin.component').then(m => m.GalleryAdminComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, subscriptionGuard]
+  },
+  {
+    path: 'billing-admin',
+    loadComponent: () => import('./pages/billing-admin/billing-admin.component').then(m => m.BillingAdminComponent),
+    canActivate: [authGuard, subscriptionGuard]
   },
   {
     path: 'portfolio-admin',
     loadComponent: () => import('./pages/portfolio-admin/portfolio-admin.component').then(m => m.PortfolioAdminComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, subscriptionGuard]
   },
   {
     path: 'message-center',
     loadComponent: () => import('./pages/message-center/message-center').then(m => m.MessageCenterComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, subscriptionGuard]
   },
   {
     path: 'promotion-admin',
     loadComponent: () => import('./pages/promotion-admin/promotion-admin.component').then(m => m.PromotionAdminComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, subscriptionGuard]
   },
   {
     path: 'analytics-dashboard',
     loadComponent: () => import('./pages/analytics-dashboard/analytics-dashboard.component').then(m => m.AnalyticsDashboardComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, subscriptionGuard]
   },
   {
     path: 'tenant-settings',
     loadComponent: () => import('./pages/tenant-settings/tenant-settings.component').then(m => m.TenantSettingsComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, subscriptionGuard]
   },
   {
     path: 'page-management',
     loadComponent: () => import('./pages/page-management/page-management.component').then(m => m.PageManagementComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, subscriptionGuard]
   },
   {
     path: 'page-editor/:id',
     loadComponent: () => import('./pages/page-editor/page-editor.component').then(m => m.PageEditorComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, subscriptionGuard]
   },
   {
     path: 'asset-library',
     loadComponent: () => import('./pages/asset-library/asset-library.component').then(m => m.AssetLibraryComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, subscriptionGuard]
   },
   {
     path: 'packages',

@@ -11,6 +11,66 @@ import { TenantLogoComponent } from './tenant-logo.component';
   standalone: true,
   imports: [RouterLink, RouterLinkActive, CommonModule, TenantLogoComponent],
   template: `
+    <!-- Platform Tenant: Minimal floating nav -->
+    @if (tenantService.isPlatformTenant()) {
+      <nav class="platform-nav">
+        <div class="platform-nav-brand">
+          <a routerLink="/" class="brand-link">
+            <span class="brand-icon">P</span>
+            <span class="brand-text">PhotoDeck</span>
+          </a>
+        </div>
+        <div class="platform-nav-actions">
+          @if (!authService.isAuthenticated()) {
+            <a routerLink="/login" class="platform-login-btn">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                <polyline points="10 17 15 12 10 7"></polyline>
+                <line x1="15" y1="12" x2="3" y2="12"></line>
+              </svg>
+              <span>Login</span>
+            </a>
+          } @else {
+            @if (authService.isSuperAdmin()) {
+              <a routerLink="/super-admin" class="platform-admin-btn" title="Super Admin">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                  <path d="M2 17l10 5 10-5"></path>
+                  <path d="M2 12l10 5 10-5"></path>
+                </svg>
+                <span>Super Admin</span>
+              </a>
+            }
+            <div class="platform-user-menu" (click)="toggleUserMenu()" [class.active]="userMenuOpen">
+              <div class="platform-avatar">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+              </div>
+              @if (userMenuOpen) {
+                <div class="platform-dropdown" (click)="$event.stopPropagation()">
+                  <div class="dropdown-header">
+                    <div class="user-email">{{ authService.currentUser()?.email }}</div>
+                    <div class="user-role">{{ getUserRoleLabel() }}</div>
+                  </div>
+                  <div class="dropdown-divider"></div>
+                  <button class="dropdown-item sign-out" (click)="signOut()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                      <polyline points="16 17 21 12 16 7"></polyline>
+                      <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </nav>
+    } @else {
+    <!-- Regular Tenant Navigation -->
     <nav class="navigation">
       <div class="nav-container">
         <!-- Left Section: Tenant Indicator -->
@@ -86,6 +146,14 @@ import { TenantLogoComponent } from './tenant-logo.component';
                     </svg>
                     <span>Settings</span>
                   </a>
+                  <a routerLink="/billing-admin" class="dropdown-item" (click)="closeUserMenu()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+                      <line x1="1" y1="10" x2="23" y2="10"></line>
+                    </svg>
+                    <span>Billing</span>
+                  </a>
+                  <div class="dropdown-divider"></div>
                   <button class="dropdown-item sign-out" (click)="signOut()">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -265,6 +333,7 @@ import { TenantLogoComponent } from './tenant-logo.component';
         </div>
       </div>
     </nav>
+    }
   `,
   styleUrls: ['./navigation.component.scss']
 })

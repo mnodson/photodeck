@@ -1,0 +1,61 @@
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { TenantService } from '../services/tenant.service';
+import { AuthService } from '../services/auth.service';
+
+/**
+ * Guard that ensures the tenant has an active subscription.
+ * Redirects to /billing if no active subscription exists.
+ *
+ * Active subscription means:
+ * - subscriptionStatus is 'active' or 'trialing'
+ * - OR tenant status is 'trial' (legacy trial support)
+ */
+export const subscriptionGuard: CanActivateFn = async () => {
+  const tenantService = inject(TenantService);
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  // Only apply to authenticated users
+  if (!authService.isAuthenticated()) {
+    return true; // Let auth guard handle unauthenticated users
+  }
+
+  // Wait for tenant to be resolved
+  const tenant = tenantService.currentTenant();
+
+  if (!tenant) {
+    // No tenant yet, allow navigation (tenant resolution might be in progress)
+    return true;
+  }
+
+  // Check if tenant has active subscription
+  const hasActiveSubscription =
+    tenant.stripe?.subscriptionStatus === 'active' ||
+    tenant.stripe?.subscriptionStatus === 'trialing' ||
+    tenant.status === 'trial'; // Legacy trial support
+
+  if (!hasActiveSubscription) {
+    // Redirect to billing page
+    router.navigate(['/billing']);
+    return false;
+  }
+
+  return true;
+};
+
+/**
+ * Guard for billing-related pages - always allows access for authenticated users.
+ * This ensures users can always reach the billing page to set up their subscription.
+ */
+export const billingAccessGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  if (!authService.isAuthenticated()) {
+    router.navigate(['/login']);
+    return false;
+  }
+
+  return true;
+};

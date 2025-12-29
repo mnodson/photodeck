@@ -5,6 +5,8 @@ import { Auth, updatePassword, EmailAuthProvider, reauthenticateWithCredential }
 import { AuthService } from '../../services/auth.service';
 import { TenantService } from '../../services/tenant.service';
 import { AnalyticsService } from '../../services/analytics.service';
+import { DomainManagementService } from '../../services/domain-management.service';
+import { TIER_FEATURES } from '../../models/tenant.model';
 
 @Component({
   selector: 'app-tenant-settings',
@@ -49,6 +51,182 @@ import { AnalyticsService } from '../../services/analytics.service';
             </div>
           }
         </div>
+      </div>
+
+      <!-- Domain Management -->
+      <div class="settings-section">
+        <h2>Domain Settings</h2>
+        <p class="section-description">Manage your website domain</p>
+
+        @if (tenantInfo(); as tenant) {
+          <!-- Current Domain Display -->
+          <div class="domain-current">
+            <div class="domain-info">
+              <label>Current Domain</label>
+              <div class="domain-value">
+                <span class="domain-url">{{ tenant.domain }}</span>
+                @if (tenant.customDomainConfig) {
+                  <span [class]="'domain-status ' + domainService.getStatusBadgeClass(tenant.customDomainConfig.status)">
+                    {{ domainService.getStatusDisplayText(tenant.customDomainConfig.status) }}
+                  </span>
+                }
+              </div>
+            </div>
+
+            <!-- Subdomain info for Basic tier -->
+            @if (!canUseCustomDomain()) {
+              <div class="tier-info">
+                <div class="tier-badge basic">Basic Tier</div>
+                <p>Your site is accessible at <strong>{{ tenant.slug }}.photodeck.us</strong></p>
+                <p class="upgrade-hint">
+                  Upgrade to <strong>Premium</strong> or <strong>Enterprise</strong> to use your own custom domain.
+                </p>
+              </div>
+            }
+          </div>
+
+          <!-- Custom Domain Management (Premium/Enterprise only) -->
+          @if (canUseCustomDomain()) {
+            <div class="custom-domain-section">
+              @if (!tenant.customDomainConfig) {
+                <!-- Add Custom Domain Form -->
+                <div class="add-domain-form">
+                  <h3>Add Custom Domain</h3>
+                  <p>Connect your own domain to your photography website.</p>
+
+                  @if (domainError()) {
+                    <div class="error-message">{{ domainError() }}</div>
+                  }
+
+                  <form [formGroup]="domainForm" (ngSubmit)="addCustomDomain()">
+                    <div class="form-group">
+                      <label for="hostname">Domain Name</label>
+                      <input
+                        id="hostname"
+                        type="text"
+                        formControlName="hostname"
+                        placeholder="yourdomain.com"
+                        [class.error]="domainForm.get('hostname')?.invalid && domainForm.get('hostname')?.touched">
+                      @if (domainForm.get('hostname')?.hasError('required') && domainForm.get('hostname')?.touched) {
+                        <span class="error-text">Domain is required</span>
+                      }
+                      @if (domainForm.get('hostname')?.hasError('pattern') && domainForm.get('hostname')?.touched) {
+                        <span class="error-text">Enter a valid domain (e.g., yourdomain.com)</span>
+                      }
+                    </div>
+
+                    <button
+                      type="submit"
+                      class="btn-primary"
+                      [disabled]="domainForm.invalid || domainService.loading()">
+                      @if (domainService.loading()) {
+                        <div class="spinner"></div>
+                        <span>Adding Domain...</span>
+                      } @else {
+                        <span>Add Domain</span>
+                      }
+                    </button>
+                  </form>
+                </div>
+              } @else {
+                <!-- Domain Status & DNS Instructions -->
+                <div class="domain-status-section">
+                  @if (tenant.customDomainConfig.status === 'pending' || tenant.customDomainConfig.status === 'verifying') {
+                    <div class="dns-instructions">
+                      <h3>DNS Configuration Required</h3>
+                      <p>Add the following DNS record at your domain registrar:</p>
+
+                      <div class="dns-record">
+                        <div class="dns-row">
+                          <span class="dns-label">Type</span>
+                          <span class="dns-value">CNAME</span>
+                        </div>
+                        <div class="dns-row">
+                          <span class="dns-label">Name/Host</span>
+                          <span class="dns-value">{{ tenant.customDomainConfig.hostname }}</span>
+                        </div>
+                        <div class="dns-row">
+                          <span class="dns-label">Value/Target</span>
+                          <span class="dns-value">photodeck.us</span>
+                        </div>
+                      </div>
+
+                      @if (tenant.customDomainConfig.verificationRecords?.txt; as txtRecord) {
+                        <p class="mt-4">For ownership verification, also add this TXT record:</p>
+                        <div class="dns-record">
+                          <div class="dns-row">
+                            <span class="dns-label">Type</span>
+                            <span class="dns-value">TXT</span>
+                          </div>
+                          <div class="dns-row">
+                            <span class="dns-label">Name/Host</span>
+                            <span class="dns-value">{{ txtRecord.name }}</span>
+                          </div>
+                          <div class="dns-row">
+                            <span class="dns-label">Value</span>
+                            <span class="dns-value copy-value">{{ txtRecord.value }}</span>
+                          </div>
+                        </div>
+                      }
+
+                      <div class="dns-note">
+                        <strong>Note:</strong> DNS changes can take up to 24-48 hours to propagate.
+                        We'll automatically check the status periodically.
+                      </div>
+
+                      <button
+                        class="btn-secondary"
+                        (click)="checkDomainStatus()"
+                        [disabled]="domainService.loading()">
+                        @if (domainService.loading()) {
+                          <div class="spinner small"></div>
+                          <span>Checking...</span>
+                        } @else {
+                          <span>Check Status Now</span>
+                        }
+                      </button>
+                    </div>
+                  }
+
+                  @if (tenant.customDomainConfig.status === 'active') {
+                    <div class="domain-active">
+                      <div class="success-icon">✓</div>
+                      <h3>Domain Active</h3>
+                      <p>Your custom domain is fully configured and serving your website with SSL.</p>
+                      <div class="ssl-info">
+                        <span class="ssl-badge">🔒 SSL Active</span>
+                      </div>
+                    </div>
+                  }
+
+                  @if (tenant.customDomainConfig.status === 'failed') {
+                    <div class="domain-failed">
+                      <div class="error-icon">✕</div>
+                      <h3>Verification Failed</h3>
+                      <p>{{ tenant.customDomainConfig.errorMessage || 'Domain verification failed. Please check your DNS settings.' }}</p>
+                      <button
+                        class="btn-secondary"
+                        (click)="checkDomainStatus()"
+                        [disabled]="domainService.loading()">
+                        Retry Verification
+                      </button>
+                    </div>
+                  }
+
+                  <!-- Remove Domain Button -->
+                  <div class="domain-actions">
+                    <button
+                      class="btn-danger"
+                      (click)="confirmRemoveDomain()"
+                      [disabled]="domainService.loading()">
+                      Remove Custom Domain
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        }
       </div>
 
       <!-- Change Password -->
@@ -342,6 +520,319 @@ import { AnalyticsService } from '../../services/analytics.service';
       100% { transform: rotate(360deg); }
     }
 
+    /* Domain Management Styles */
+    .domain-current {
+      margin-bottom: 2rem;
+    }
+
+    .domain-info {
+      label {
+        color: #8e7fa5;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+    }
+
+    .domain-value {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-top: 0.5rem;
+    }
+
+    .domain-url {
+      font-size: 1.2rem;
+      color: #e6d7ff;
+      font-family: monospace;
+    }
+
+    .domain-status {
+      padding: 0.35rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    .badge-success {
+      background: rgba(34, 197, 94, 0.2);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+
+    .badge-warning {
+      background: rgba(234, 179, 8, 0.2);
+      color: #facc15;
+      border: 1px solid rgba(234, 179, 8, 0.4);
+    }
+
+    .badge-error {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .badge-neutral {
+      background: rgba(156, 163, 175, 0.2);
+      color: #9ca3af;
+      border: 1px solid rgba(156, 163, 175, 0.4);
+    }
+
+    .tier-info {
+      background: rgba(30, 20, 40, 0.4);
+      border: 1px solid rgba(192, 132, 252, 0.15);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-top: 1rem;
+
+      p {
+        color: #b8a9d1;
+        margin: 0.5rem 0;
+        font-size: 0.95rem;
+      }
+
+      strong {
+        color: #e6d7ff;
+      }
+    }
+
+    .tier-badge {
+      display: inline-block;
+      padding: 0.35rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 0.5rem;
+
+      &.basic {
+        background: rgba(156, 163, 175, 0.2);
+        color: #9ca3af;
+        border: 1px solid rgba(156, 163, 175, 0.4);
+      }
+    }
+
+    .upgrade-hint {
+      color: #c084fc !important;
+      font-style: italic;
+    }
+
+    .custom-domain-section {
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid rgba(192, 132, 252, 0.15);
+    }
+
+    .add-domain-form {
+      h3 {
+        font-size: 1.2rem;
+        color: #e6d7ff;
+        margin: 0 0 0.5rem 0;
+      }
+
+      > p {
+        color: #b8a9d1;
+        margin: 0 0 1.5rem 0;
+      }
+    }
+
+    .dns-instructions {
+      h3 {
+        font-size: 1.2rem;
+        color: #facc15;
+        margin: 0 0 0.75rem 0;
+      }
+
+      > p {
+        color: #b8a9d1;
+        margin: 0 0 1rem 0;
+      }
+    }
+
+    .dns-record {
+      background: rgba(15, 10, 25, 0.6);
+      border: 1px solid rgba(192, 132, 252, 0.2);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      font-family: monospace;
+    }
+
+    .dns-row {
+      display: flex;
+      align-items: center;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid rgba(192, 132, 252, 0.1);
+
+      &:last-child {
+        border-bottom: none;
+      }
+    }
+
+    .dns-label {
+      min-width: 120px;
+      color: #8e7fa5;
+      font-size: 0.85rem;
+    }
+
+    .dns-value {
+      color: #e6d7ff;
+      font-size: 0.9rem;
+      word-break: break-all;
+    }
+
+    .copy-value {
+      font-size: 0.8rem;
+    }
+
+    .dns-note {
+      background: rgba(234, 179, 8, 0.1);
+      border: 1px solid rgba(234, 179, 8, 0.3);
+      border-radius: 8px;
+      padding: 1rem;
+      margin: 1rem 0;
+      color: #facc15;
+      font-size: 0.9rem;
+    }
+
+    .mt-4 {
+      margin-top: 1rem;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.5rem;
+      background: transparent;
+      border: 1px solid rgba(192, 132, 252, 0.5);
+      color: #c084fc;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+
+      &:hover:not(:disabled) {
+        background: rgba(192, 132, 252, 0.1);
+        border-color: #c084fc;
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+
+    .btn-danger {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.5rem;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #f87171;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+
+      &:hover:not(:disabled) {
+        background: rgba(239, 68, 68, 0.2);
+        border-color: #f87171;
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+
+    .domain-active {
+      text-align: center;
+      padding: 2rem;
+
+      .success-icon {
+        width: 60px;
+        height: 60px;
+        background: rgba(34, 197, 94, 0.2);
+        border: 2px solid #4ade80;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        color: #4ade80;
+        margin: 0 auto 1rem;
+      }
+
+      h3 {
+        color: #4ade80;
+        margin: 0 0 0.5rem 0;
+      }
+
+      p {
+        color: #b8a9d1;
+        margin: 0;
+      }
+    }
+
+    .ssl-info {
+      margin-top: 1rem;
+    }
+
+    .ssl-badge {
+      display: inline-block;
+      padding: 0.5rem 1rem;
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 20px;
+      color: #4ade80;
+      font-size: 0.9rem;
+    }
+
+    .domain-failed {
+      text-align: center;
+      padding: 2rem;
+
+      .error-icon {
+        width: 60px;
+        height: 60px;
+        background: rgba(239, 68, 68, 0.2);
+        border: 2px solid #f87171;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        color: #f87171;
+        margin: 0 auto 1rem;
+      }
+
+      h3 {
+        color: #f87171;
+        margin: 0 0 0.5rem 0;
+      }
+
+      p {
+        color: #b8a9d1;
+        margin: 0 0 1.5rem 0;
+      }
+    }
+
+    .domain-actions {
+      margin-top: 2rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid rgba(192, 132, 252, 0.15);
+    }
+
+    .spinner.small {
+      width: 16px;
+      height: 16px;
+      border-width: 2px;
+    }
+
     @media (max-width: 768px) {
       .settings-container {
         padding: 5rem 1rem 1rem 1rem;
@@ -359,6 +850,22 @@ import { AnalyticsService } from '../../services/analytics.service';
       .settings-section {
         padding: 1.5rem;
       }
+
+      .domain-value {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+      }
+
+      .dns-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+      }
+
+      .dns-label {
+        min-width: auto;
+      }
     }
   `]
 })
@@ -368,10 +875,12 @@ export class TenantSettingsComponent implements OnInit {
   private authService = inject(AuthService);
   private tenantService = inject(TenantService);
   private analytics = inject(AnalyticsService);
+  domainService = inject(DomainManagementService);
 
   changingPassword = signal(false);
   passwordError = signal('');
   passwordSuccess = signal('');
+  domainError = signal('');
 
   userEmail = computed(() => this.authService.currentUser()?.email || 'N/A');
   userRole = computed(() => {
@@ -382,6 +891,13 @@ export class TenantSettingsComponent implements OnInit {
   });
   tenantInfo = computed(() => this.tenantService.currentTenant());
 
+  // Check if current tier allows custom domains
+  canUseCustomDomain = computed(() => {
+    const tenant = this.tenantInfo();
+    if (!tenant) return false;
+    return TIER_FEATURES[tenant.subscriptionTier]?.customDomain ?? false;
+  });
+
   passwordForm = this.fb.nonNullable.group({
     currentPassword: ['', [Validators.required]],
     newPassword: ['', [Validators.required, Validators.minLength(6)]],
@@ -390,8 +906,109 @@ export class TenantSettingsComponent implements OnInit {
     validators: this.passwordMatchValidator
   });
 
+  // Domain form with validation pattern for valid hostnames
+  domainForm = this.fb.nonNullable.group({
+    hostname: ['', [
+      Validators.required,
+      Validators.pattern(/^(?!:\/\/)([a-zA-Z0-9-_]+\.)*[a-zA-Z0-9][a-zA-Z0-9-_]+\.[a-zA-Z]{2,11}$/)
+    ]]
+  });
+
   ngOnInit() {
     this.analytics.trackPageView('tenant_settings');
+  }
+
+  /**
+   * Add a custom domain for the tenant
+   */
+  addCustomDomain() {
+    if (this.domainForm.invalid) {
+      this.domainForm.markAllAsTouched();
+      return;
+    }
+
+    this.domainError.set('');
+    const { hostname } = this.domainForm.getRawValue();
+
+    this.domainService.addCustomDomain(hostname.toLowerCase().trim()).subscribe({
+      next: (result) => {
+        if (result.success) {
+          this.domainForm.reset();
+          this.analytics.trackCustomEvent('custom_domain_added', {
+            hostname,
+            success: true
+          });
+          // Refresh tenant data
+          this.tenantService.resolveTenant();
+        } else {
+          this.domainError.set(result.error || 'Failed to add domain');
+          this.analytics.trackCustomEvent('custom_domain_added', {
+            hostname,
+            success: false,
+            error: result.error
+          });
+        }
+      },
+      error: (err) => {
+        this.domainError.set(err.message || 'Failed to add domain');
+      }
+    });
+  }
+
+  /**
+   * Check the current domain verification status
+   */
+  checkDomainStatus() {
+    this.domainService.verifyDomain().subscribe({
+      next: (result) => {
+        if (result.success) {
+          // Refresh tenant data to get updated status
+          this.tenantService.resolveTenant();
+          this.analytics.trackCustomEvent('domain_status_checked', {
+            status: result.status
+          });
+        }
+      }
+    });
+  }
+
+  /**
+   * Confirm and remove the custom domain
+   */
+  confirmRemoveDomain() {
+    const tenant = this.tenantInfo();
+    if (!tenant?.customDomainConfig?.hostname) return;
+
+    const confirmed = confirm(
+      `Are you sure you want to remove the custom domain "${tenant.customDomainConfig.hostname}"?\n\n` +
+      `Your site will revert to using ${tenant.slug}.photodeck.us`
+    );
+
+    if (confirmed) {
+      this.removeCustomDomain();
+    }
+  }
+
+  /**
+   * Remove the custom domain
+   */
+  private removeCustomDomain() {
+    const tenant = this.tenantInfo();
+
+    this.domainService.removeCustomDomain().subscribe({
+      next: (result) => {
+        if (result.success) {
+          this.analytics.trackCustomEvent('custom_domain_removed', {
+            hostname: tenant?.customDomainConfig?.hostname,
+            success: true
+          });
+          // Refresh tenant data
+          this.tenantService.resolveTenant();
+        } else {
+          this.domainError.set(result.error || 'Failed to remove domain');
+        }
+      }
+    });
   }
 
   passwordMatchValidator(group: any) {

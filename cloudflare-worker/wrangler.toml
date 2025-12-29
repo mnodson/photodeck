@@ -1,0 +1,31 @@
+# PhotoDeck Subdomain Router Worker
+# This worker rewrites Host headers for tenant subdomains
+
+name = "photodeck-subdomain-router"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+
+# Account ID - replace with your Cloudflare account ID
+# account_id = "your-account-id-here"
+
+# Routes - the worker will handle all subdomain traffic
+# Note: You need to add these routes in Cloudflare Dashboard or via API
+#
+# Route pattern: *photodeck.us/*
+# This matches all subdomains of photodeck.us
+#
+# To deploy:
+# 1. Install wrangler: npm install -g wrangler
+# 2. Login: wrangler login
+# 3. Deploy: wrangler deploy
+#
+# After deploying, add the route in Cloudflare Dashboard:
+# Workers & Pages > photodeck-subdomain-router > Settings > Triggers > Add Route
+# Route: *.photodeck.us/*
+# Zone: photodeck.us
+
+[env.production]
+name = "photodeck-subdomain-router"
+routes = [
+  { pattern = "*.photodeck.us/*", zone_name = "photodeck.us" }
+]

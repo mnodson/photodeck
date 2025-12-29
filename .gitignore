@@ -46,3 +46,8 @@ Thumbs.db
 # Note: environment.ts and environment.production.ts are tracked, but be careful not to commit real tokens
 # Only commit these files with placeholder tokens like 'YOUR_GITHUB_PAT_HERE' or '${GITHUB_UPLOAD_TOKEN}'
 src/environments/environment.local.ts
+
+# Firebase Functions
+functions/lib
+functions/node_modules
+functions/*.local

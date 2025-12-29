@@ -1,0 +1,290 @@
+<div class="platform-landing">
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-content">
+      <h1 class="hero-title">
+        Beautiful Photography Websites
+        <span class="gradient-text">Made Simple</span>
+      </h1>
+      <p class="hero-subtitle">
+        Create stunning client galleries, build your portfolio, and grow your photography business — all in one platform.
+      </p>
+      <div class="hero-cta">
+        <button class="btn-primary" (click)="scrollToContact()">Get Started</button>
+        <button class="btn-secondary" (click)="scrollToPricing()">View Pricing</button>
+      </div>
+      <div class="hero-stats">
+        <div class="stat">
+          <span class="stat-number">500+</span>
+          <span class="stat-label">Photographers</span>
+        </div>
+        <div class="stat">
+          <span class="stat-number">50K+</span>
+          <span class="stat-label">Galleries Created</span>
+        </div>
+        <div class="stat">
+          <span class="stat-number">1M+</span>
+          <span class="stat-label">Photos Delivered</span>
+        </div>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="mockup-container">
+        <div class="mockup-browser">
+          <div class="browser-bar">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+          </div>
+          <div class="browser-content">
+            <div class="mock-gallery">
+              <div class="mock-image"></div>
+              <div class="mock-image"></div>
+              <div class="mock-image"></div>
+              <div class="mock-image"></div>
+              <div class="mock-image"></div>
+              <div class="mock-image"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features Section -->
+  <section class="features" id="features">
+    <div class="section-header">
+      <h2>Everything You Need to Succeed</h2>
+      <p>Powerful tools designed specifically for professional photographers</p>
+    </div>
+    <div class="features-grid">
+      @for (feature of features; track feature.title) {
+        <div class="feature-card">
+          <div class="feature-icon">
+            <span class="material-icons">{{ feature.icon }}</span>
+          </div>
+          <h3>{{ feature.title }}</h3>
+          <p>{{ feature.description }}</p>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Pricing Section -->
+  <section class="pricing" id="pricing">
+    <div class="section-header">
+      <h2>Simple, Transparent Pricing</h2>
+      <p>Choose the plan that fits your business</p>
+    </div>
+    <div class="pricing-grid">
+      @for (tier of pricingTiers; track tier.name) {
+        <div class="pricing-card" [class.popular]="tier.popular">
+          @if (tier.popular) {
+            <div class="popular-badge">Most Popular</div>
+          }
+          <h3 class="tier-name">{{ tier.name }}</h3>
+          <div class="tier-price">
+            <span class="currency">$</span>
+            <span class="amount">{{ tier.price }}</span>
+            <span class="period">/month</span>
+          </div>
+          <p class="tier-description">{{ tier.description }}</p>
+          <ul class="tier-features">
+            @for (feature of tier.features; track feature) {
+              <li class="included">
+                <span class="material-icons">check_circle</span>
+                {{ feature }}
+              </li>
+            }
+            @for (feature of tier.notIncluded; track feature) {
+              <li class="not-included">
+                <span class="material-icons">cancel</span>
+                {{ feature }}
+              </li>
+            }
+          </ul>
+          <button class="tier-cta" [class.primary]="tier.popular" (click)="scrollToContact()">
+            {{ tier.cta }}
+          </button>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Testimonials Section -->
+  <section class="testimonials" id="testimonials">
+    <div class="section-header">
+      <h2>Loved by Photographers</h2>
+      <p>See what our customers have to say</p>
+    </div>
+    <div class="testimonials-grid">
+      @for (testimonial of testimonials; track testimonial.author) {
+        <div class="testimonial-card">
+          <div class="quote-icon">
+            <span class="material-icons">format_quote</span>
+          </div>
+          <p class="quote">{{ testimonial.quote }}</p>
+          <div class="author">
+            <div class="author-avatar">
+              {{ testimonial.author.charAt(0) }}
+            </div>
+            <div class="author-info">
+              <span class="author-name">{{ testimonial.author }}</span>
+              <span class="author-role">{{ testimonial.role }}</span>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- FAQ Section -->
+  <section class="faq" id="faq">
+    <div class="section-header">
+      <h2>Frequently Asked Questions</h2>
+      <p>Got questions? We've got answers.</p>
+    </div>
+    <div class="faq-list">
+      @for (faq of faqs; track faq.question; let i = $index) {
+        <div class="faq-item" [class.open]="openFaq() === i">
+          <button class="faq-question" (click)="toggleFaq(i)">
+            <span>{{ faq.question }}</span>
+            <span class="material-icons">{{ openFaq() === i ? 'expand_less' : 'expand_more' }}</span>
+          </button>
+          @if (openFaq() === i) {
+            <div class="faq-answer">
+              <p>{{ faq.answer }}</p>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Contact Section -->
+  <section class="contact" id="contact">
+    <div class="section-header">
+      <h2>Ready to Get Started?</h2>
+      <p>Fill out the form and we'll be in touch within 24 hours</p>
+    </div>
+
+    @if (submitted()) {
+      <div class="success-message">
+        <span class="material-icons">check_circle</span>
+        <h3>Thank you for your interest!</h3>
+        <p>We'll be in touch within 24 hours to discuss your photography website needs.</p>
+        <button class="btn-secondary" (click)="resetForm()">Submit Another Inquiry</button>
+      </div>
+    } @else {
+      <form [formGroup]="contactForm" (ngSubmit)="submitForm()" class="contact-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="name">Name *</label>
+            <input
+              type="text"
+              id="name"
+              formControlName="name"
+              placeholder="Your name"
+              [class.error]="contactForm.get('name')?.invalid && contactForm.get('name')?.touched"
+            >
+            @if (contactForm.get('name')?.invalid && contactForm.get('name')?.touched) {
+              <span class="error-message">Please enter your name</span>
+            }
+          </div>
+          <div class="form-group">
+            <label for="email">Email *</label>
+            <input
+              type="email"
+              id="email"
+              formControlName="email"
+              placeholder="your@email.com"
+              [class.error]="contactForm.get('email')?.invalid && contactForm.get('email')?.touched"
+            >
+            @if (contactForm.get('email')?.invalid && contactForm.get('email')?.touched) {
+              <span class="error-message">Please enter a valid email</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="company">Company/Business Name</label>
+            <input
+              type="text"
+              id="company"
+              formControlName="company"
+              placeholder="Your photography business"
+            >
+          </div>
+          <div class="form-group">
+            <label for="phone">Phone</label>
+            <input
+              type="tel"
+              id="phone"
+              formControlName="phone"
+              placeholder="(555) 123-4567"
+            >
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="interest">Where are you in your journey?</label>
+          <select id="interest" formControlName="interest">
+            <option value="exploring">Just exploring options</option>
+            <option value="ready">Ready to get started</option>
+            <option value="questions">Have specific questions</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="message">Message *</label>
+          <textarea
+            id="message"
+            formControlName="message"
+            placeholder="Tell us about your photography business and what you're looking for..."
+            rows="4"
+            [class.error]="contactForm.get('message')?.invalid && contactForm.get('message')?.touched"
+          ></textarea>
+          @if (contactForm.get('message')?.invalid && contactForm.get('message')?.touched) {
+            <span class="error-message">Please enter a message (at least 10 characters)</span>
+          }
+        </div>
+
+        @if (error()) {
+          <div class="form-error">
+            <span class="material-icons">error</span>
+            {{ error() }}
+          </div>
+        }
+
+        <button type="submit" class="btn-primary submit-btn" [disabled]="loading()">
+          @if (loading()) {
+            <span class="spinner"></span>
+            Sending...
+          } @else {
+            Send Message
+          }
+        </button>
+      </form>
+    }
+  </section>
+
+  <!-- Footer -->
+  <footer class="platform-footer">
+    <div class="footer-content">
+      <div class="footer-brand">
+        <h3>PhotoDeck</h3>
+        <p>Beautiful photography websites made simple.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+        <a href="#contact">Contact</a>
+      </div>
+      <div class="footer-copyright">
+        <p>&copy; 2025 PhotoDeck. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+</div>

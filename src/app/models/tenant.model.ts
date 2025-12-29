@@ -1,6 +1,117 @@
 import { Timestamp } from '@angular/fire/firestore';
 
 /**
+ * Stripe subscription status
+ */
+export type StripeSubscriptionStatus =
+  | 'active'
+  | 'past_due'
+  | 'unpaid'
+  | 'canceled'
+  | 'incomplete'
+  | 'incomplete_expired'
+  | 'trialing'
+  | 'paused';
+
+/**
+ * Payment status for tenant
+ */
+export type PaymentStatus = 'current' | 'past_due' | 'unpaid' | 'grace_period';
+
+/**
+ * Billing interval
+ */
+export type BillingInterval = 'month' | 'year';
+
+/**
+ * Stripe data stored on tenant
+ */
+export interface TenantStripeData {
+  /** Stripe Customer ID */
+  customerId: string;
+
+  /** Active subscription ID */
+  subscriptionId?: string;
+
+  /** Subscription status */
+  subscriptionStatus?: StripeSubscriptionStatus;
+
+  /** Current billing period end */
+  currentPeriodEnd?: Date | Timestamp;
+
+  /** Whether subscription cancels at period end */
+  cancelAtPeriodEnd?: boolean;
+
+  /** Current price ID */
+  priceId?: string;
+
+  /** Billing interval */
+  billingInterval?: BillingInterval;
+
+  /** Last 4 digits of payment method */
+  paymentMethodLast4?: string;
+
+  /** Payment method brand */
+  paymentMethodBrand?: string;
+}
+
+/**
+ * Domain verification status
+ */
+export type DomainStatus =
+  | 'pending'      // Domain added, waiting for DNS verification
+  | 'verifying'    // DNS records detected, SSL being provisioned
+  | 'active'       // Domain fully active with SSL
+  | 'failed'       // Verification failed
+  | 'expired';     // SSL certificate expired
+
+/**
+ * Custom domain configuration for a tenant
+ */
+export interface DomainConfig {
+  /** The custom domain (e.g., 'smithphotography.com') */
+  hostname: string;
+
+  /** Current verification/provisioning status */
+  status: DomainStatus;
+
+  /** Cloudflare custom hostname ID (for API operations) */
+  cloudflareHostnameId?: string;
+
+  /** Required DNS records for verification */
+  verificationRecords?: {
+    /** CNAME record target */
+    cname?: {
+      name: string;
+      target: string;
+    };
+    /** TXT record for ownership verification */
+    txt?: {
+      name: string;
+      value: string;
+    };
+  };
+
+  /** SSL certificate status */
+  ssl?: {
+    status: 'pending' | 'active' | 'expired';
+    expiresAt?: Date | Timestamp;
+  };
+
+  /** Error message if status is 'failed' */
+  errorMessage?: string;
+
+  /** When the domain was added */
+  createdAt: Date | Timestamp;
+
+  /** Last status update */
+  updatedAt: Date | Timestamp;
+
+  /** Last verification check */
+  lastCheckedAt?: Date | Timestamp;
+}
+
+/**
  * Represents a photographer/business tenant in the multi-tenant system
  */
 export interface Tenant {
@@ -21,6 +132,9 @@ export interface Tenant {
 
   /** Alternative domains/subdomains */
   subdomains?: string[];
+
+  /** Custom domain configuration (Premium/Enterprise tier only) */
+  customDomainConfig?: DomainConfig;
 
   /** Primary photographer/owner email */
   ownerEmail: string;
@@ -54,10 +168,23 @@ export interface Tenant {
     customDomain: boolean;
     analyticsEnabled: boolean;
     promotionsEnabled: boolean;
+    superAdminAccess?: boolean; // Platform tenant only
   };
+
+  /** Whether this is the platform tenant (shows marketing landing page) */
+  isPlatformTenant?: boolean;
 
   /** Trial expiration date (if applicable) */
   trialExpiresAt?: Date | Timestamp;
+
+  /** Stripe payment integration data */
+  stripe?: TenantStripeData;
+
+  /** Payment status */
+  paymentStatus?: PaymentStatus;
+
+  /** Grace period end date (when access will be suspended) */
+  gracePeriodEndsAt?: Date | Timestamp;
 
   /** Tenant metadata */
   metadata?: {
@@ -306,3 +433,85 @@ export interface UpdateThemeRequest {
   seo?: Partial<TenantTheme['seo']>;
   social?: Partial<TenantTheme['social']>;
 }
+
+/**
+ * Request to add a custom domain for a tenant
+ */
+export interface AddCustomDomainRequest {
+  tenantId: string;
+  hostname: string;
+}
+
+/**
+ * Response from adding a custom domain
+ */
+export interface AddCustomDomainResponse {
+  success: boolean;
+  domainConfig?: DomainConfig;
+  error?: string;
+}
+
+/**
+ * Request to verify/check domain status
+ */
+export interface VerifyDomainRequest {
+  tenantId: string;
+  hostname: string;
+}
+
+/**
+ * Response from domain verification check
+ */
+export interface VerifyDomainResponse {
+  success: boolean;
+  status: DomainStatus;
+  ssl?: {
+    status: 'pending' | 'active' | 'expired';
+  };
+  error?: string;
+}
+
+/**
+ * Request to remove a custom domain
+ */
+export interface RemoveCustomDomainRequest {
+  tenantId: string;
+  hostname: string;
+}
+
+/**
+ * Feature limits by subscription tier
+ */
+export const TIER_FEATURES: Record<Tenant['subscriptionTier'], {
+  maxGalleries: number;
+  maxStorageGB: number;
+  maxPages: number;
+  customDomain: boolean;
+  analyticsEnabled: boolean;
+  promotionsEnabled: boolean;
+}> = {
+  basic: {
+    maxGalleries: 5,
+    maxStorageGB: 2,
+    maxPages: 3,
+    customDomain: false,
+    analyticsEnabled: false,
+    promotionsEnabled: false,
+  },
+  premium: {
+    maxGalleries: 25,
+    maxStorageGB: 10,
+    maxPages: 10,
+    customDomain: true,
+    analyticsEnabled: true,
+    promotionsEnabled: true,
+  },
+  enterprise: {
+    maxGalleries: 100,
+    maxStorageGB: 50,
+    maxPages: 50,
+    customDomain: true,
+    analyticsEnabled: true,
+    promotionsEnabled: true,
+  },
+};

@@ -3,11 +3,11 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SuperAdminTenantService } from '../../../services/super-admin-tenant.service';
+import { DomainManagementService } from '../../../services/domain-management.service';
 import { Tenant } from '../../../models/tenant.model';
 
 @Component({
   selector: 'app-tenant-list',
-  standalone: true,
   imports: [CommonModule, RouterLink, FormsModule],
   template: `
     <div class="super-admin-container">
@@ -124,8 +124,23 @@ import { Tenant } from '../../../models/tenant.model';
                     </td>
                     <td>
                       <div class="domain-cell">
-                        <code class="slug">{{ tenant.slug }}</code>
-                        <span class="domain">{{ tenant.domain }}</span>
+                        <a [href]="'https://' + tenant.slug + '.photodeck.us'" target="_blank" class="subdomain-link">
+                          <code class="slug">{{ tenant.slug }}.photodeck.us</code>
+                        </a>
+                        @if (tenant.domain && !tenant.domain.includes('photodeck.us')) {
+                          <div class="custom-domain-row">
+                            <a [href]="'https://' + tenant.domain" target="_blank" class="custom-domain-link">
+                              <span class="domain">{{ tenant.domain }}</span>
+                            </a>
+                            @if (tenant.customDomainConfig?.status; as status) {
+                              <span class="domain-status-badge" [class]="'domain-status-' + status">
+                                {{ status }}
+                              </span>
+                            } @else {
+                              <span class="custom-badge">Custom</span>
+                            }
+                          </div>
+                        }
                       </div>
                     </td>
                     <td>
@@ -152,13 +167,22 @@ import { Tenant } from '../../../models/tenant.model';
                     </td>
                     <td class="actions-cell">
                       <div class="action-buttons">
-                        <a [href]="getTenantUrl(tenant.slug)" target="_blank" class="btn-icon" title="View Site">
+                        <a [href]="getTenantUrl(tenant)" target="_blank" class="btn-icon" title="View Site">
                           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                             <polyline points="15 3 21 3 21 9"></polyline>
                             <line x1="10" y1="14" x2="21" y2="3"></line>
                           </svg>
                         </a>
+                        @if (tenant.customDomainConfig) {
+                          <button (click)="showDnsInfo(tenant)" class="btn-icon btn-icon-dns" title="View DNS Info">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <circle cx="12" cy="12" r="10"></circle>
+                              <line x1="2" y1="12" x2="22" y2="12"></line>
+                              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                            </svg>
+                          </button>
+                        }
                         <a [routerLink]="['/super-admin/tenants', tenant.id, 'edit']" class="btn-icon" title="Edit Tenant">
                           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -229,6 +253,120 @@ import { Tenant } from '../../../models/tenant.model';
                 } @else {
                   <span>Delete Tenant</span>
                 }
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- DNS Info Modal -->
+      @if (showDnsModal()) {
+        <div class="modal-overlay" (click)="closeDnsModal()">
+          <div class="modal-content dns-modal" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+              <h2>DNS Configuration</h2>
+              <button class="close-btn" (click)="closeDnsModal()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+            <div class="modal-body dns-body">
+              @if (dnsTenant(); as tenant) {
+                <div class="dns-header-info">
+                  <p><strong>Domain:</strong> {{ tenant.customDomainConfig?.hostname }}</p>
+                  <p>
+                    <strong>Status:</strong>
+                    <span class="dns-status" [class]="'dns-status-' + tenant.customDomainConfig?.status">
+                      {{ tenant.customDomainConfig?.status }}
+                    </span>
+                  </p>
+                </div>
+
+                <div class="dns-instructions">
+                  <h4>Required DNS Records</h4>
+                  <p>Add these records to your domain registrar:</p>
+                </div>
+
+                @if (tenant.customDomainConfig?.verificationRecords?.cname) {
+                  <div class="dns-record">
+                    <span class="record-type">CNAME</span>
+                    <div class="record-details">
+                      <div class="record-row">
+                        <span class="record-label">Name:</span>
+                        <code>{{ tenant.customDomainConfig?.verificationRecords?.cname?.name }}</code>
+                        <button class="copy-btn" (click)="copyToClipboard(tenant.customDomainConfig?.verificationRecords?.cname?.name || '')" title="Copy">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                          </svg>
+                        </button>
+                      </div>
+                      <div class="record-row">
+                        <span class="record-label">Target:</span>
+                        <code>{{ tenant.customDomainConfig?.verificationRecords?.cname?.target }}</code>
+                        <button class="copy-btn" (click)="copyToClipboard(tenant.customDomainConfig?.verificationRecords?.cname?.target || '')" title="Copy">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                @if (tenant.customDomainConfig?.verificationRecords?.txt) {
+                  <div class="dns-record">
+                    <span class="record-type">TXT</span>
+                    <div class="record-details">
+                      <div class="record-row">
+                        <span class="record-label">Name:</span>
+                        <code>{{ tenant.customDomainConfig?.verificationRecords?.txt?.name }}</code>
+                        <button class="copy-btn" (click)="copyToClipboard(tenant.customDomainConfig?.verificationRecords?.txt?.name || '')" title="Copy">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                          </svg>
+                        </button>
+                      </div>
+                      <div class="record-row">
+                        <span class="record-label">Value:</span>
+                        <code class="txt-value">{{ tenant.customDomainConfig?.verificationRecords?.txt?.value }}</code>
+                        <button class="copy-btn" (click)="copyToClipboard(tenant.customDomainConfig?.verificationRecords?.txt?.value || '')" title="Copy">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                @if (!tenant.customDomainConfig?.verificationRecords) {
+                  <div class="no-records">
+                    <p>No DNS verification records available. The domain may already be verified or records haven't been generated yet.</p>
+                  </div>
+                }
+
+                <div class="dns-note">
+                  <p>DNS changes may take up to 24-48 hours to propagate. Click "Refresh Status" to check for updates.</p>
+                </div>
+              }
+            </div>
+            <div class="modal-footer">
+              <button class="btn-secondary" (click)="refreshDomainStatus()" [disabled]="refreshingDns()">
+                @if (refreshingDns()) {
+                  <div class="spinner-small"></div>
+                  <span>Refreshing...</span>
+                } @else {
+                  <span>Refresh Status</span>
+                }
+              </button>
+              <button class="btn-primary" (click)="closeDnsModal()">
+                Close
               </button>
             </div>
           </div>
@@ -439,6 +577,72 @@ import { Tenant } from '../../../models/tenant.model';
     .domain {
       color: var(--text-muted);
       font-size: 0.875rem;
+    }
+
+    .subdomain-link, .custom-domain-link {
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: opacity 0.2s;
+    }
+
+    .subdomain-link:hover, .custom-domain-link:hover {
+      opacity: 0.8;
+    }
+
+    .custom-domain-link {
+      margin-top: 0.25rem;
+    }
+
+    .custom-domain-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+
+    .custom-badge {
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+      padding: 0.125rem 0.375rem;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .domain-status-badge {
+      padding: 0.125rem 0.375rem;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+
+    .domain-status-pending {
+      background: rgba(245, 158, 11, 0.2);
+      color: #f59e0b;
+    }
+
+    .domain-status-verifying {
+      background: rgba(59, 130, 246, 0.2);
+      color: #3b82f6;
+    }
+
+    .domain-status-active {
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+    }
+
+    .domain-status-failed {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+    }
+
+    .domain-status-expired {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
     }
 
     .owner-cell {
@@ -705,10 +909,176 @@ import { Tenant } from '../../../models/tenant.model';
       border-top: 1px solid rgba(255, 255, 255, 0.1);
       justify-content: flex-end;
     }
+
+    /* DNS Button Style */
+    .btn-icon-dns {
+      color: #60a5fa;
+      border-color: rgba(96, 165, 250, 0.2);
+    }
+
+    .btn-icon-dns:hover {
+      background: #3b82f6;
+      color: white;
+      border-color: #3b82f6;
+    }
+
+    /* DNS Modal Styles */
+    .dns-modal {
+      max-width: 600px;
+    }
+
+    .dns-body {
+      text-align: left;
+    }
+
+    .dns-header-info {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 1.5rem;
+    }
+
+    .dns-header-info p {
+      margin: 0.5rem 0;
+      color: var(--text-light);
+    }
+
+    .dns-status {
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+
+    .dns-status-pending { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+    .dns-status-verifying { background: rgba(59, 130, 246, 0.2); color: #3b82f6; }
+    .dns-status-active { background: rgba(16, 185, 129, 0.2); color: #10b981; }
+    .dns-status-failed { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+    .dns-status-expired { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+
+    .dns-instructions {
+      margin-bottom: 1rem;
+    }
+
+    .dns-instructions h4 {
+      margin: 0 0 0.5rem 0;
+      color: var(--text-light);
+    }
+
+    .dns-instructions p {
+      color: var(--text-muted);
+      margin: 0;
+      font-size: 0.9rem;
+    }
+
+    .dns-record {
+      display: flex;
+      gap: 1rem;
+      padding: 1rem;
+      background: var(--dark-bg);
+      border-radius: 8px;
+      margin-bottom: 0.75rem;
+    }
+
+    .record-type {
+      background: rgba(59, 130, 246, 0.2);
+      color: #60a5fa;
+      padding: 0.25rem 0.75rem;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      height: fit-content;
+    }
+
+    .record-details {
+      flex: 1;
+    }
+
+    .record-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .record-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .record-label {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      min-width: 60px;
+    }
+
+    .record-details code {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-light);
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      word-break: break-all;
+      flex: 1;
+    }
+
+    .txt-value {
+      max-width: 350px;
+    }
+
+    .copy-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      background: rgba(255, 255, 255, 0.05);
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+
+    .copy-btn:hover {
+      background: var(--primary-purple);
+      color: white;
+    }
+
+    .no-records {
+      padding: 1.5rem;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .no-records p {
+      margin: 0;
+      color: #f59e0b;
+    }
+
+    .dns-note {
+      margin-top: 1rem;
+      padding: 0.75rem;
+      background: rgba(59, 130, 246, 0.1);
+      border-radius: 8px;
+    }
+
+    .dns-note p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-style: italic;
+    }
   `]
 })
 export class TenantListComponent implements OnInit {
   private tenantService = inject(SuperAdminTenantService);
+  private domainManagementService = inject(DomainManagementService);
 
   // State
   tenants = signal<Tenant[]>([]);
@@ -719,6 +1089,11 @@ export class TenantListComponent implements OnInit {
   showDeleteModal = signal(false);
   tenantToDelete = signal<Tenant | null>(null);
   deleting = signal(false);
+
+  // DNS Modal State
+  showDnsModal = signal(false);
+  dnsTenant = signal<Tenant | null>(null);
+  refreshingDns = signal(false);
 
   // Computed
   filteredTenants = computed(() => {
@@ -795,11 +1170,26 @@ export class TenantListComponent implements OnInit {
 
   /**
    * Generate URL to view tenant site
-   * Uses query parameter pattern for hash routing: ?tenant=slug#/home
+   * Uses the tenant's primary domain (custom domain or subdomain)
    */
-  getTenantUrl(slug: string): string {
-    const baseUrl = window.location.origin;
-    return `${baseUrl}/?tenant=${slug}#/home`;
+  getTenantUrl(tenant: Tenant): string {
+    // If tenant has a custom domain that's not a subdomain, use it
+    if (tenant.domain && !tenant.domain.includes('photodeck.us')) {
+      return `https://${tenant.domain}`;
+    }
+    // Otherwise use the subdomain
+    return `https://${tenant.slug}.photodeck.us`;
+  }
+
+  /**
+   * Get display text for tenant's domain configuration
+   */
+  getTenantDomainDisplay(tenant: Tenant): { subdomain: string; customDomain?: string } {
+    const subdomain = `${tenant.slug}.photodeck.us`;
+    const customDomain = tenant.domain && !tenant.domain.includes('photodeck.us')
+      ? tenant.domain
+      : undefined;
+    return { subdomain, customDomain };
   }
 
   /**
@@ -845,5 +1235,74 @@ export class TenantListComponent implements OnInit {
         this.deleting.set(false);
       }
     });
+  }
+
+  /**
+   * Show DNS info modal
+   */
+  showDnsInfo(tenant: Tenant) {
+    this.dnsTenant.set(tenant);
+    this.showDnsModal.set(true);
+  }
+
+  /**
+   * Close DNS modal
+   */
+  closeDnsModal() {
+    this.showDnsModal.set(false);
+    this.dnsTenant.set(null);
+    this.refreshingDns.set(false);
+  }
+
+  /**
+   * Refresh domain status from Cloudflare
+   */
+  refreshDomainStatus() {
+    const tenant = this.dnsTenant();
+    if (!tenant) return;
+
+    this.refreshingDns.set(true);
+
+    this.domainManagementService.verifyDomainForTenant(tenant.id).subscribe({
+      next: (result) => {
+        console.log('Domain status refreshed:', result);
+
+        if (result.success) {
+          // Reload tenants to get updated data
+          this.loadTenants();
+
+          // Update the current tenant in the modal
+          const updatedTenant = {
+            ...tenant,
+            customDomainConfig: tenant.customDomainConfig ? {
+              ...tenant.customDomainConfig,
+              status: result.status,
+              ssl: result.ssl
+            } : undefined
+          };
+          this.dnsTenant.set(updatedTenant);
+        }
+
+        this.refreshingDns.set(false);
+      },
+      error: (err) => {
+        console.error('Error refreshing domain status:', err);
+        alert('Failed to refresh domain status: ' + (err.message || 'Unknown error'));
+        this.refreshingDns.set(false);
+      }
+    });
+  }
+
+  /**
+   * Copy text to clipboard
+   */
+  async copyToClipboard(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      // Could add a toast notification here
+      console.log('Copied to clipboard:', text);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+    }
   }
 }

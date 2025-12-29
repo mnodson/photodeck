@@ -1,0 +1,1512 @@
+
+ * ▐▛███▜▌ *   Claude Code v2.0.71
+* ▝▜█████▛▘ *  Opus 4.5 · Claude Max
+ *  ▘▘ ▝▝  *   ~/development/recreate-studio/recreate-studio-website/functions
+
+> How can I go about managing the DNS for tenants. When a tenant is created,
+ I assume we'll use subdomains to identify tenants, I'd like to be able to 
+automatically set those up and provision an SSL cert for them 
+  ⎿  Loaded ../.claude/CLAUDE.md
+
+● This is a great architectural question. There are several approaches depending on your infrastructure and requirements. Let me outline the main options:
+
+  Approach 1: Wildcard DNS + Wildcard SSL (Simplest)
+
+  Set up once, no per-tenant management needed:
+  - Create a wildcard DNS record: *.yourdomain.com → your server IP
+  - Obtain a wildcard SSL certificate for *.yourdomain.com
+  - Your app routes requests based on the subdomain in the Host header
+
+  Pros: No automation needed, instant tenant creation
+  Cons: All tenants share one certificate, limited to one subdomain level
+
+  Approach 2: Programmatic DNS + Auto-SSL (Most Flexible)
+
+  Use DNS provider APIs (Cloudflare, AWS Route53, Google Cloud DNS) to create records programmatically, combined with Let's Encrypt for SSL:
+
+  - On tenant creation, call DNS API to create A/CNAME record
+  - Use a reverse proxy like Caddy, Traefik, or nginx + certbot for automatic SSL provisioning
+
+  Pros: Individual records, can support custom domains later
+  Cons: More complex, slight delay for DNS propagation
+
+  Approach 3: Managed Platform
+
+  Use platforms like Vercel, Netlify, or Cloudflare for SaaS that handle this automatically.
+
+  ---
+  To recommend the best approach, I have a few questions:
+
+  1. What's your hosting setup? (Cloud provider, VPS, serverless, etc.)
+  2. What DNS provider are you using or planning to use?
+  3. Do you anticipate needing custom domains (tenant brings their own domain) in the future?
+  4. What's your expected tenant volume? (10s, 100s, 1000s?)
+
+> Tenant volume is low, custom domains are a must, currently GoDaddy is the 
+DNS provider, and hosted on Firebase 
+
+● Given Firebase hosting and the need for custom domains, here's my recommendation:
+
+  Recommended Architecture
+
+  For Your Subdomains (tenant.yourdomain.com)
+
+  Wildcard approach works well here:
+
+  1. GoDaddy DNS: Add a wildcard CNAME record
+  *.yourdomain.com → your-firebase-project.web.app
+  2. Firebase Hosting: Configure the wildcard domain in firebase.json and Firebase Console. Firebase will provision a wildcard SSL certificate automatically.
+
+  For Custom Domains (tenant's own domain)
+
+  This is where it gets more involved. You have two solid options:
+
+  Option A: Firebase Hosting API (Simpler)
+
+  Firebase has a REST API to programmatically add custom domains:
+
+  // When tenant adds their custom domain
+  async function addCustomDomain(domain: string) {
+    // 1. Call Firebase Hosting API to register domain
+    // 2. Return DNS records tenant needs to add (A records / TXT for verification)
+    // 3. Firebase auto-provisions SSL once DNS is verified
+  }
+
+  Tenant would need to add DNS records on their end, then Firebase handles SSL.
+
+  Option B: Cloudflare for SaaS (More Powerful)
+
+  This is purpose-built for multi-tenant custom domains:
+  - Handles SSL automatically for any custom domain
+  - No DNS migration needed for your domain (keep GoDaddy)
+  - Tenants just CNAME to your proxy hostname
+  - ~$2/month per custom domain on the free tier (first 100 free)
+
+  ---
+  My Recommendation
+
+  Given your constraints:
+
+  | Aspect          | Recommendation                                                               |
+  |-----------------|------------------------------------------------------------------------------|
+  | Your subdomains | Wildcard DNS on GoDaddy + Firebase                                           |
+  | Custom domains  | Cloudflare for SaaS - it handles the complexity of SSL for arbitrary domains |
+
+  Would you like me to explore the codebase to understand your current tenant creation flow, so I can outline how to integrate either of these approaches?
+
+> Yes go ahead, and condier if both can be implemented by tieing into the 
+tenant tier, i.e. basic can use subdomains, need premium tier for custom 
+domain 
+
+● Explore(Explore tenant and tier system)
+  ⎿  Done (46 tool uses · 77.5k tokens · 2m 5s)                            
+
+● Excellent. Now I have a complete picture. Here's what I found and my recommendation:
+
+  Current State
+
+  Your codebase already has great foundations for this:
+
+  | Feature               | Status     | Location                                      |
+  |-----------------------|------------|-----------------------------------------------|
+  | domain field          | ✅ Exists  | tenant.model.ts:14                            |
+  | subdomains[] field    | ✅ Exists  | tenant.model.ts:16                            |
+  | subscriptionTier      | ✅ Exists  | tenant.model.ts:22 (basic/premium/enterprise) |
+  | features.customDomain | ✅ Exists  | tenant.model.ts:26                            |
+  | Subdomain extraction  | ✅ Working | tenant.service.ts:196-220                     |
+  | Custom domain lookup  | ✅ Working | tenant.service.ts:110-130                     |
+
+  Key gap: No backend (Cloud Functions) to programmatically manage DNS/SSL.
+
+  ---
+  Proposed Architecture
+
+  ┌─────────────────────────────────────────────────────────────────┐
+  │                        BASIC TIER                                │
+  │  *.recreate-studio.com (Wildcard DNS on GoDaddy)                │
+  │  → Firebase Hosting (Wildcard SSL auto-provisioned)             │
+  │  → Tenant resolved by slug (already works)                      │
+  └─────────────────────────────────────────────────────────────────┘
+
+  ┌─────────────────────────────────────────────────────────────────┐
+  │                       PREMIUM TIER                               │
+  │  Custom domain (e.g., smithphotography.com)                     │
+  │  → Cloudflare for SaaS (handles SSL for any domain)             │
+  │  → Proxied to your Firebase origin                              │
+  │  → Cloud Function provisions domain via Cloudflare API          │
+  └─────────────────────────────────────────────────────────────────┘
+
+  ---
+  Implementation Plan
+
+  Phase 1: Subdomain Support (Basic Tier) - No Code Changes Needed
+
+  DNS Setup (GoDaddy):
+  Type: CNAME
+  Host: *
+  Value: recreate-1eaa9.web.app
+  TTL: 1 hour
+
+  Firebase Console:
+  1. Go to Hosting → Add custom domain
+  2. Add *.yourdomain.com
+  3. Firebase provisions wildcard SSL automatically
+
+  Your existing code already handles this - TenantService.extractSubdomain() extracts the tenant slug from the hostname.
+
+  ---
+  Phase 2: Custom Domains (Premium Tier) - Requires Cloud Functions
+
+  This requires adding Firebase Cloud Functions to integrate with Cloudflare for SaaS.
+
+  New files needed:
+  functions/
+  ├── src/
+  │   ├── index.ts              # Function exports
+  │   ├── domain-management.ts  # Cloudflare API integration
+  │   └── config.ts             # Environment config
+  ├── package.json
+  └── tsconfig.json
+
+  Workflow:
+  1. Premium tenant enters custom domain in settings
+  2. Cloud Function calls Cloudflare API to add the domain
+  3. Cloudflare returns required DNS records (CNAME)
+  4. Tenant adds CNAME record at their registrar
+  5. Cloudflare verifies and provisions SSL automatically
+  6. Domain status updated in Firestore
+
+  ---
+  Would you like me to proceed with implementation? I can:
+
+  1. Start with Phase 1 - Configure Firebase Hosting for wildcard subdomains (documentation/steps)
+  2. Implement Phase 2 - Create the Cloud Functions for Cloudflare integration with tier enforcement
+  3. Both - Full implementation
+
+  Which would you prefer?
+
+> Lets do both 
+
+● Read(~/development/recreate-studio/recreate-studio-website/src/app/models/tena
+      nt.model.ts)
+  ⎿  Read 309 lines
+
+● Now I'll update the tenant model to add domain verification and Cloudflare integration fields.
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/models/te
+        nant.model.ts)
+  ⎿  Added 56 lines                                                     
+        1    import { Timestamp } from '@angular/fire/firestore';
+        2    
+        3    /**
+        4 +   * Domain verification status
+        5 +   */
+        6 +  export type DomainStatus =
+        7 +    | 'pending'      // Domain added, waiting for DNS 
+          + verification
+        8 +    | 'verifying'    // DNS records detected, SSL being 
+          + provisioned
+        9 +    | 'active'       // Domain fully active with SSL
+       10 +    | 'failed'       // Verification failed
+       11 +    | 'expired';     // SSL certificate expired
+       12 +  
+       13 +  /**
+       14 +   * Custom domain configuration for a tenant
+       15 +   */
+       16 +  export interface DomainConfig {
+       17 +    /** The custom domain (e.g., 'smithphotography.com') */
+       18 +    hostname: string;
+       19 +  
+       20 +    /** Current verification/provisioning status */
+       21 +    status: DomainStatus;
+       22 +  
+       23 +    /** Cloudflare custom hostname ID (for API operations) */
+       24 +    cloudflareHostnameId?: string;
+       25 +  
+       26 +    /** Required DNS records for verification */
+       27 +    verificationRecords?: {
+       28 +      /** CNAME record target */
+       29 +      cname?: {
+       30 +        name: string;
+       31 +        target: string;
+       32 +      };
+       33 +      /** TXT record for ownership verification */
+       34 +      txt?: {
+       35 +        name: string;
+       36 +        value: string;
+       37 +      };
+       38 +    };
+       39 +  
+       40 +    /** SSL certificate status */
+       41 +    ssl?: {
+       42 +      status: 'pending' | 'active' | 'expired';
+       43 +      expiresAt?: Date | Timestamp;
+       44 +    };
+       45 +  
+       46 +    /** Error message if status is 'failed' */
+       47 +    errorMessage?: string;
+       48 +  
+       49 +    /** When the domain was added */
+       50 +    createdAt: Date | Timestamp;
+       51 +  
+       52 +    /** Last status update */
+       53 +    updatedAt: Date | Timestamp;
+       54 +  
+       55 +    /** Last verification check */
+       56 +    lastCheckedAt?: Date | Timestamp;
+       57 +  }
+       58 +  
+       59 +  /**
+       60     * Represents a photographer/business tenant in the 
+            multi-tenant system
+       61     */
+       62    export interface Tenant {
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/models/te
+        nant.model.ts)
+  ⎿  Added 3 lines                                                      
+       78      /** Alternative domains/subdomains */
+       79      subdomains?: string[];
+       80    
+       81 +    /** Custom domain configuration (Premium/Enterprise tier 
+          + only) */
+       82 +    customDomainConfig?: DomainConfig;
+       83 +  
+       84      /** Primary photographer/owner email */
+       85      ownerEmail: string;
+       86    
+
+● Now let me add helper interfaces for domain management requests at the end of the file.
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/models/te
+        nant.model.ts)
+  ⎿  Added 82 lines                                         
+       365      seo?: Partial<TenantTheme['seo']>;
+       366      social?: Partial<TenantTheme['social']>;
+       367    }
+       368 +  
+       369 +  /**
+       370 +   * Request to add a custom domain for a tenant
+       371 +   */
+       372 +  export interface AddCustomDomainRequest {
+       373 +    tenantId: string;
+       374 +    hostname: string;
+       375 +  }
+       376 +  
+       377 +  /**
+       378 +   * Response from adding a custom domain
+       379 +   */
+       380 +  export interface AddCustomDomainResponse {
+       381 +    success: boolean;
+       382 +    domainConfig?: DomainConfig;
+       383 +    error?: string;
+       384 +  }
+       385 +  
+       386 +  /**
+       387 +   * Request to verify/check domain status
+       388 +   */
+       389 +  export interface VerifyDomainRequest {
+       390 +    tenantId: string;
+       391 +    hostname: string;
+       392 +  }
+       393 +  
+       394 +  /**
+       395 +   * Response from domain verification check
+       396 +   */
+       397 +  export interface VerifyDomainResponse {
+       398 +    success: boolean;
+       399 +    status: DomainStatus;
+       400 +    ssl?: {
+       401 +      status: 'pending' | 'active' | 'expired';
+       402 +    };
+       403 +    error?: string;
+       404 +  }
+       405 +  
+       406 +  /**
+       407 +   * Request to remove a custom domain
+       408 +   */
+       409 +  export interface RemoveCustomDomainRequest {
+       410 +    tenantId: string;
+       411 +    hostname: string;
+       412 +  }
+       413 +  
+       414 +  /**
+       415 +   * Feature limits by subscription tier
+       416 +   */
+       417 +  export const TIER_FEATURES: 
+           + Record<Tenant['subscriptionTier'], {
+       418 +    maxGalleries: number;
+       419 +    maxStorageGB: number;
+       420 +    maxPages: number;
+       421 +    customDomain: boolean;
+       422 +    analyticsEnabled: boolean;
+       423 +    promotionsEnabled: boolean;
+       424 +  }> = {
+       425 +    basic: {
+       426 +      maxGalleries: 5,
+       427 +      maxStorageGB: 2,
+       428 +      maxPages: 3,
+       429 +      customDomain: false,
+       430 +      analyticsEnabled: false,
+       431 +      promotionsEnabled: false,
+       432 +    },
+       433 +    premium: {
+       434 +      maxGalleries: 25,
+       435 +      maxStorageGB: 10,
+       436 +      maxPages: 10,
+       437 +      customDomain: true,
+       438 +      analyticsEnabled: true,
+       439 +      promotionsEnabled: true,
+       440 +    },
+       441 +    enterprise: {
+       442 +      maxGalleries: 100,
+       443 +      maxStorageGB: 50,
+       444 +      maxPages: 50,
+       445 +      customDomain: true,
+       446 +      analyticsEnabled: true,
+       447 +      promotionsEnabled: true,
+       448 +    },
+       449 +  };
+
+● Bash(ls -la
+      /home/mnodson/development/recreate-studio/recreate-studio-website/)
+  ⎿  total 644                                            
+     drwxr-xr-x  14 mnodson mnodson   4096 Dec 17 09:01 .
+     drwxr-xr-x   5 mnodson mnodson   4096 Dec 17 09:01 ..
+     … +46 lines (ctrl+o to expand)
+
+● Bash(mkdir -p /home/mnodson/development/recreate-studio/recreate-studio-websit
+      e/functions/src)
+  ⎿  (No content)
+
+● Write(package.json)
+  ⎿  Wrote 28 lines to package.json                                        
+     {
+       "name": "recreate-studio-functions",
+       "version": "1.0.0",
+       "description": "Firebase Cloud Functions for Recreate Studio",
+       "main": "lib/index.js",
+       "scripts": {
+         "build": "tsc",
+         "build:watch": "tsc --watch",
+         "serve": "npm run build && firebase emulators:start --only 
+     functions",
+         "shell": "npm run build && firebase functions:shell",
+     … +18 lines (ctrl+o to expand)
+
+● Write(tsconfig.json)
+  ⎿  Wrote 18 lines to tsconfig.json
+     {
+       "compilerOptions": {
+         "module": "commonjs",
+         "noImplicitReturns": true,
+         "noUnusedLocals": true,
+         "outDir": "lib",
+         "sourceMap": true,
+         "strict": true,
+         "target": "es2022",
+         "esModuleInterop": true,
+     … +8 lines (ctrl+o to expand)
+
+● Read(~/development/recreate-studio/recreate-studio-website/firebase.json)
+  ⎿  Read 23 lines
+
+● Write(~/development/recreate-studio/recreate-studio-website/firebase.json)
+  ⎿  Added 12 lines                                                
+        5      "storage": {
+        6        "rules": "storage.rules"
+        7      },
+        8 +    "functions": {
+        9 +      "source": "functions",
+       10 +      "codebase": "default",
+       11 +      "ignore": [
+       12 +        "node_modules",
+       13 +        ".git",
+       14 +        "firebase-debug.log",
+       15 +        "firebase-debug.*.log",
+       16 +        "*.local"
+       17 +      ],
+       18 +      "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run 
+          + build"]
+       19 +    },
+       20      "hosting": {
+       21        "public": "dist/recreate-studio-website/browser",
+       22        "ignore": [
+
+● Now let me create the source files for Cloud Functions. I'll create the config, Cloudflare service, and main index file.
+
+● Write(src/config.ts)
+  ⎿  Wrote 28 lines to src/config.ts                                       
+     import { defineSecret } from 'firebase-functions/params';
+     /**
+      * Cloudflare API configuration
+      * These secrets should be set via Firebase CLI:
+      * firebase functions:secrets:set CLOUDFLARE_API_TOKEN
+      * firebase functions:secrets:set CLOUDFLARE_ZONE_ID
+      */
+     export const cloudflareApiToken =
+     defineSecret('CLOUDFLARE_API_TOKEN');
+     export const cloudflareZoneId = defineSecret('CLOUDFLARE_ZONE_ID');
+     … +18 lines (ctrl+o to expand)
+
+● Write(src/cloudflare-service.ts)
+  ⎿  Wrote 296 lines to src/cloudflare-service.ts                    
+     import { CLOUDFLARE_API_BASE, FALLBACK_ORIGIN } from './config';
+     /**
+      * Cloudflare custom hostname status
+      */
+     export type CloudflareHostnameStatus =
+       | 'pending'
+       | 'active'
+       | 'moved'
+       | 'deleted'
+     … +286 lines (ctrl+o to expand)
+
+● Write(src/index.ts)
+  ⎿  Wrote 415 lines to src/index.ts                                   
+     import { onCall, HttpsError } from 'firebase-functions/v2/https';
+     import { initializeApp } from 'firebase-admin/app';
+     import { getFirestore, FieldValue, Timestamp } from
+     'firebase-admin/firestore';
+     import { cloudflareApiToken, cloudflareZoneId, SAAS_DOMAIN } from
+     './config';
+     import { CloudflareService } from './cloudflare-service';
+     // Initialize Firebase Admin
+     initializeApp();
+     const db = getFirestore();
+     … +405 lines (ctrl+o to expand)
+
+● Write(src/scheduled-tasks.ts)
+  ⎿  Wrote 114 lines to src/scheduled-tasks.ts                            
+     import { onSchedule } from 'firebase-functions/v2/scheduler';
+     import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+     import { cloudflareApiToken, cloudflareZoneId, SAAS_DOMAIN } from
+     './config';
+     import { CloudflareService } from './cloudflare-service';
+     const db = getFirestore();
+     /**
+      * Scheduled function to check and update domain statuses
+      * Runs every hour to update SSL status for pending/verifying domains
+     … +104 lines (ctrl+o to expand)
+
+● Read(~/development/recreate-studio/recreate-studio-website/.gitignore)
+  ⎿  Read 49 lines
+
+● Update(~/development/recreate-studio/recreate-studio-website/.gitignore)
+  ⎿  Added 5 lines                                                    
+       46    # Note: environment.ts and environment.production.ts are 
+            tracked, but be careful not to commit real tokens
+       47    # Only commit these files with placeholder tokens like 
+            'YOUR_GITHUB_PAT_HERE' or '${GITHUB_UPLOAD_TOKEN}'
+       48    src/environments/environment.local.ts
+       49 +  
+       50 +  # Firebase Functions
+       51 +  functions/lib
+       52 +  functions/node_modules
+       53 +  functions/*.local
+
+● Bash(ls -la /home/mnodson/development/recreate-studio/recreate-studio-website/
+      src/app/services/)
+  ⎿  total 204                                         
+     drwxr-xr-x 2 mnodson mnodson  4096 Dec 16 13:17 .
+     drwxr-xr-x 7 mnodson mnodson  4096 Dec 13 14:26 ..
+     … +29 lines (ctrl+o to expand)
+
+● Write(~/development/recreate-studio/recreate-studio-website/src/app/services/d
+       omain-management.service.ts)
+  ⎿  Wrote 283 lines to ../src/app/services/domain-management.service.ts  
+     import { Injectable, inject, signal, computed } from '@angular/core';
+     import { Functions, httpsCallable } from '@angular/fire/functions';
+     import { TenantService } from './tenant.service';
+     import {
+       DomainConfig,
+       DomainStatus,
+       AddCustomDomainResponse,
+       VerifyDomainResponse,
+       TIER_FEATURES,
+       Tenant,
+     … +273 lines (ctrl+o to expand)
+
+● Read(~/development/recreate-studio/recreate-studio-website/src/app/app.config.
+      ts)
+  ⎿  Read 62 lines
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/app.confi
+        g.ts)
+  ⎿  Added 1 line                                                      
+        7    import { provideAuth, getAuth } from '@angular/fire/auth';
+        8    import { provideStorage, getStorage } from 
+            '@angular/fire/storage';
+        9    import { provideAnalytics, getAnalytics, 
+            ScreenTrackingService, UserTrackingService } from 
+            '@angular/fire/analytics';
+       10 +  import { provideFunctions, getFunctions } from 
+          + '@angular/fire/functions';
+       11    import { routes } from './app.routes';
+       12    import { environment } from '../environments/environment';
+       13    import { TenantService } from './services/tenant.service';
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/app.confi
+        g.ts)
+  ⎿  Added 1 line                                       
+       22        provideFirestore(() => getFirestore()),
+       23        provideAuth(() => getAuth()),
+       24        provideStorage(() => getStorage()),
+       25 +      provideFunctions(() => getFunctions()),
+       26        provideAnalytics(() => getAnalytics()),
+       27        ScreenTrackingService,
+       28        UserTrackingService,
+
+● Search(pattern: "**/tenant-settings*", path:
+        "~/development/recreate-studio/recreate-studio-website/src")
+  ⎿  Found 1 file (ctrl+o to expand)
+
+● Read(~/development/recreate-studio/recreate-studio-website/src/app/pages/tenan
+      t-settings/tenant-settings.component.ts)
+  ⎿  Read 456 lines
+
+● Now I'll add the domain management section to the tenant settings component. This will be a comprehensive update.
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/pages/ten
+        ant-settings/tenant-settings.component.ts)
+  ⎿  Added 2 lines                                                     
+        5    import { AuthService } from '../../services/auth.service';
+        6    import { TenantService } from 
+            '../../services/tenant.service';
+        7    import { AnalyticsService } from 
+            '../../services/analytics.service';
+        8 +  import { DomainManagementService } from 
+          + '../../services/domain-management.service';
+        9 +  import { TIER_FEATURES } from '../../models/tenant.model';
+       10    
+       11    @Component({
+       12      selector: 'app-tenant-settings',
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/pages/ten
+        ant-settings/tenant-settings.component.ts)
+  ⎿  Added 176 lines                                                     
+        53            </div>
+        54          </div>
+        55    
+        56 +        <!-- Domain Management -->
+        57 +        <div class="settings-section">
+        58 +          <h2>Domain Settings</h2>
+        59 +          <p class="section-description">Manage your website 
+           + domain</p>
+        60 +  
+        61 +          @if (tenantInfo(); as tenant) {
+        62 +            <!-- Current Domain Display -->
+        63 +            <div class="domain-current">
+        64 +              <div class="domain-info">
+        65 +                <label>Current Domain</label>
+        66 +                <div class="domain-value">
+        67 +                  <span class="domain-url">{{ tenant.domain 
+           + }}</span>
+        68 +                  @if (tenant.customDomainConfig) {
+        69 +                    <span [class]="'domain-status ' + 
+           + domainService.getStatusBadgeClass(tenant.customDomainConfig.
+           + status)">
+        70 +                      {{ domainService.getStatusDisplayText(t
+           + enant.customDomainConfig.status) }}
+        71 +                    </span>
+        72 +                  }
+        73 +                </div>
+        74 +              </div>
+        75 +  
+        76 +              <!-- Subdomain info for Basic tier -->
+        77 +              @if (!canUseCustomDomain()) {
+        78 +                <div class="tier-info">
+        79 +                  <div class="tier-badge basic">Basic 
+           + Tier</div>
+        80 +                  <p>Your site is accessible at <strong>{{ 
+           + tenant.slug }}.recreate-studio.com</strong></p>
+        81 +                  <p class="upgrade-hint">
+        82 +                    Upgrade to <strong>Premium</strong> or 
+           + <strong>Enterprise</strong> to use your own custom domain.
+        83 +                  </p>
+        84 +                </div>
+        85 +              }
+        86 +            </div>
+        87 +  
+        88 +            <!-- Custom Domain Management (Premium/Enterprise
+           +  only) -->
+        89 +            @if (canUseCustomDomain()) {
+        90 +              <div class="custom-domain-section">
+        91 +                @if (!tenant.customDomainConfig) {
+        92 +                  <!-- Add Custom Domain Form -->
+        93 +                  <div class="add-domain-form">
+        94 +                    <h3>Add Custom Domain</h3>
+        95 +                    <p>Connect your own domain to your 
+           + photography website.</p>
+        96 +  
+        97 +                    @if (domainError()) {
+        98 +                      <div class="error-message">{{ 
+           + domainError() }}</div>
+        99 +                    }
+       100 +  
+       101 +                    <form [formGroup]="domainForm" 
+           + (ngSubmit)="addCustomDomain()">
+       102 +                      <div class="form-group">
+       103 +                        <label for="hostname">Domain 
+           + Name</label>
+       104 +                        <input
+       105 +                          id="hostname"
+       106 +                          type="text"
+       107 +                          formControlName="hostname"
+       108 +                          placeholder="yourdomain.com"
+       109 +                          
+           + [class.error]="domainForm.get('hostname')?.invalid && 
+           + domainForm.get('hostname')?.touched">
+       110 +                        @if 
+           + (domainForm.get('hostname')?.hasError('required') && 
+           + domainForm.get('hostname')?.touched) {
+       111 +                          <span class="error-text">Domain is 
+           + required</span>
+       112 +                        }
+       113 +                        @if 
+           + (domainForm.get('hostname')?.hasError('pattern') && 
+           + domainForm.get('hostname')?.touched) {
+       114 +                          <span class="error-text">Enter a 
+           + valid domain (e.g., yourdomain.com)</span>
+       115 +                        }
+       116 +                      </div>
+       117 +  
+       118 +                      <button
+       119 +                        type="submit"
+       120 +                        class="btn-primary"
+       121 +                        [disabled]="domainForm.invalid || 
+           + domainService.loading()">
+       122 +                        @if (domainService.loading()) {
+       123 +                          <div class="spinner"></div>
+       124 +                          <span>Adding Domain...</span>
+       125 +                        } @else {
+       126 +                          <span>Add Domain</span>
+       127 +                        }
+       128 +                      </button>
+       129 +                    </form>
+       130 +                  </div>
+       131 +                } @else {
+       132 +                  <!-- Domain Status & DNS Instructions -->
+       133 +                  <div class="domain-status-section">
+       134 +                    @if (tenant.customDomainConfig.status ===
+           +  'pending' || tenant.customDomainConfig.status === 
+           + 'verifying') {
+       135 +                      <div class="dns-instructions">
+       136 +                        <h3>DNS Configuration Required</h3>
+       137 +                        <p>Add the following DNS record at 
+           + your domain registrar:</p>
+       138 +  
+       139 +                        <div class="dns-record">
+       140 +                          <div class="dns-row">
+       141 +                            <span 
+           + class="dns-label">Type</span>
+       142 +                            <span 
+           + class="dns-value">CNAME</span>
+       143 +                          </div>
+       144 +                          <div class="dns-row">
+       145 +                            <span 
+           + class="dns-label">Name/Host</span>
+       146 +                            <span class="dns-value">{{ 
+           + tenant.customDomainConfig.hostname }}</span>
+       147 +                          </div>
+       148 +                          <div class="dns-row">
+       149 +                            <span 
+           + class="dns-label">Value/Target</span>
+       150 +                            <span 
+           + class="dns-value">recreate-studio.com</span>
+       151 +                          </div>
+       152 +                        </div>
+       153 +  
+       154 +                        @if 
+           + (tenant.customDomainConfig.verificationRecords?.txt) {
+       155 +                          <p class="mt-4">For ownership 
+           + verification, also add this TXT record:</p>
+       156 +                          <div class="dns-record">
+       157 +                            <div class="dns-row">
+       158 +                              <span 
+           + class="dns-label">Type</span>
+       159 +                              <span 
+           + class="dns-value">TXT</span>
+       160 +                            </div>
+       161 +                            <div class="dns-row">
+       162 +                              <span 
+           + class="dns-label">Name/Host</span>
+       163 +                              <span class="dns-value">{{ 
+           + tenant.customDomainConfig.verificationRecords.txt.name 
+           + }}</span>
+       164 +                            </div>
+       165 +                            <div class="dns-row">
+       166 +                              <span 
+           + class="dns-label">Value</span>
+       167 +                              <span class="dns-value 
+           + copy-value">{{ 
+           + tenant.customDomainConfig.verificationRecords.txt.value 
+           + }}</span>
+       168 +                            </div>
+       169 +                          </div>
+       170 +                        }
+       171 +  
+       172 +                        <div class="dns-note">
+       173 +                          <strong>Note:</strong> DNS changes 
+           + can take up to 24-48 hours to propagate.
+       174 +                          We'll automatically check the 
+           + status periodically.
+       175 +                        </div>
+       176 +  
+       177 +                        <button
+       178 +                          class="btn-secondary"
+       179 +                          (click)="checkDomainStatus()"
+       180 +                          
+           + [disabled]="domainService.loading()">
+       181 +                          @if (domainService.loading()) {
+       182 +                            <div class="spinner small"></div>
+       183 +                            <span>Checking...</span>
+       184 +                          } @else {
+       185 +                            <span>Check Status Now</span>
+       186 +                          }
+       187 +                        </button>
+       188 +                      </div>
+       189 +                    }
+       190 +  
+       191 +                    @if (tenant.customDomainConfig.status ===
+           +  'active') {
+       192 +                      <div class="domain-active">
+       193 +                        <div class="success-icon">✓</div>
+       194 +                        <h3>Domain Active</h3>
+       195 +                        <p>Your custom domain is fully 
+           + configured and serving your website with SSL.</p>
+       196 +                        <div class="ssl-info">
+       197 +                          <span class="ssl-badge">🔒 SSL 
+           + Active</span>
+       198 +                        </div>
+       199 +                      </div>
+       200 +                    }
+       201 +  
+       202 +                    @if (tenant.customDomainConfig.status ===
+           +  'failed') {
+       203 +                      <div class="domain-failed">
+       204 +                        <div class="error-icon">✕</div>
+       205 +                        <h3>Verification Failed</h3>
+       206 +                        <p>{{ 
+           + tenant.customDomainConfig.errorMessage || 'Domain 
+           + verification failed. Please check your DNS settings.' }}</p>
+       207 +                        <button
+       208 +                          class="btn-secondary"
+       209 +                          (click)="checkDomainStatus()"
+       210 +                          
+           + [disabled]="domainService.loading()">
+       211 +                          Retry Verification
+       212 +                        </button>
+       213 +                      </div>
+       214 +                    }
+       215 +  
+       216 +                    <!-- Remove Domain Button -->
+       217 +                    <div class="domain-actions">
+       218 +                      <button
+       219 +                        class="btn-danger"
+       220 +                        (click)="confirmRemoveDomain()"
+       221 +                        [disabled]="domainService.loading()">
+       222 +                        Remove Custom Domain
+       223 +                      </button>
+       224 +                    </div>
+       225 +                  </div>
+       226 +                }
+       227 +              </div>
+       228 +            }
+       229 +          }
+       230 +        </div>
+       231 +  
+       232          <!-- Change Password -->
+       233          <div class="settings-section">
+       234            <h2>Change Password</h2>
+
+● Now let me add the styles for the domain management section. I need to find where the styles end and add new styles.
+
+● Read(~/development/recreate-studio/recreate-studio-website/src/app/pages/tenan
+      t-settings/tenant-settings.component.ts)
+  ⎿  Read 200 lines
+
+● Let me add the domain management styles.
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/pages/ten
+        ant-settings/tenant-settings.component.ts)
+  ⎿  Added 329 lines                                                  
+       520          100% { transform: rotate(360deg); }
+       521        }
+       522    
+       523 +      /* Domain Management Styles */
+       524 +      .domain-current {
+       525 +        margin-bottom: 2rem;
+       526 +      }
+       527 +  
+       528 +      .domain-info {
+       529 +        label {
+       530 +          color: #8e7fa5;
+       531 +          font-size: 0.85rem;
+       532 +          text-transform: uppercase;
+       533 +          letter-spacing: 0.5px;
+       534 +        }
+       535 +      }
+       536 +  
+       537 +      .domain-value {
+       538 +        display: flex;
+       539 +        align-items: center;
+       540 +        gap: 1rem;
+       541 +        flex-wrap: wrap;
+       542 +        margin-top: 0.5rem;
+       543 +      }
+       544 +  
+       545 +      .domain-url {
+       546 +        font-size: 1.2rem;
+       547 +        color: #e6d7ff;
+       548 +        font-family: monospace;
+       549 +      }
+       550 +  
+       551 +      .domain-status {
+       552 +        padding: 0.35rem 0.75rem;
+       553 +        border-radius: 6px;
+       554 +        font-size: 0.8rem;
+       555 +        font-weight: 500;
+       556 +      }
+       557 +  
+       558 +      .badge-success {
+       559 +        background: rgba(34, 197, 94, 0.2);
+       560 +        color: #4ade80;
+       561 +        border: 1px solid rgba(34, 197, 94, 0.4);
+       562 +      }
+       563 +  
+       564 +      .badge-warning {
+       565 +        background: rgba(234, 179, 8, 0.2);
+       566 +        color: #facc15;
+       567 +        border: 1px solid rgba(234, 179, 8, 0.4);
+       568 +      }
+       569 +  
+       570 +      .badge-error {
+       571 +        background: rgba(239, 68, 68, 0.2);
+       572 +        color: #f87171;
+       573 +        border: 1px solid rgba(239, 68, 68, 0.4);
+       574 +      }
+       575 +  
+       576 +      .badge-neutral {
+       577 +        background: rgba(156, 163, 175, 0.2);
+       578 +        color: #9ca3af;
+       579 +        border: 1px solid rgba(156, 163, 175, 0.4);
+       580 +      }
+       581 +  
+       582 +      .tier-info {
+       583 +        background: rgba(30, 20, 40, 0.4);
+       584 +        border: 1px solid rgba(192, 132, 252, 0.15);
+       585 +        border-radius: 8px;
+       586 +        padding: 1.25rem;
+       587 +        margin-top: 1rem;
+       588 +  
+       589 +        p {
+       590 +          color: #b8a9d1;
+       591 +          margin: 0.5rem 0;
+       592 +          font-size: 0.95rem;
+       593 +        }
+       594 +  
+       595 +        strong {
+       596 +          color: #e6d7ff;
+       597 +        }
+       598 +      }
+       599 +  
+       600 +      .tier-badge {
+       601 +        display: inline-block;
+       602 +        padding: 0.35rem 0.75rem;
+       603 +        border-radius: 6px;
+       604 +        font-size: 0.8rem;
+       605 +        font-weight: 600;
+       606 +        text-transform: uppercase;
+       607 +        letter-spacing: 0.5px;
+       608 +        margin-bottom: 0.5rem;
+       609 +  
+       610 +        &.basic {
+       611 +          background: rgba(156, 163, 175, 0.2);
+       612 +          color: #9ca3af;
+       613 +          border: 1px solid rgba(156, 163, 175, 0.4);
+       614 +        }
+       615 +      }
+       616 +  
+       617 +      .upgrade-hint {
+       618 +        color: #c084fc !important;
+       619 +        font-style: italic;
+       620 +      }
+       621 +  
+       622 +      .custom-domain-section {
+       623 +        margin-top: 1.5rem;
+       624 +        padding-top: 1.5rem;
+       625 +        border-top: 1px solid rgba(192, 132, 252, 0.15);
+       626 +      }
+       627 +  
+       628 +      .add-domain-form {
+       629 +        h3 {
+       630 +          font-size: 1.2rem;
+       631 +          color: #e6d7ff;
+       632 +          margin: 0 0 0.5rem 0;
+       633 +        }
+       634 +  
+       635 +        > p {
+       636 +          color: #b8a9d1;
+       637 +          margin: 0 0 1.5rem 0;
+       638 +        }
+       639 +      }
+       640 +  
+       641 +      .dns-instructions {
+       642 +        h3 {
+       643 +          font-size: 1.2rem;
+       644 +          color: #facc15;
+       645 +          margin: 0 0 0.75rem 0;
+       646 +        }
+       647 +  
+       648 +        > p {
+       649 +          color: #b8a9d1;
+       650 +          margin: 0 0 1rem 0;
+       651 +        }
+       652 +      }
+       653 +  
+       654 +      .dns-record {
+       655 +        background: rgba(15, 10, 25, 0.6);
+       656 +        border: 1px solid rgba(192, 132, 252, 0.2);
+       657 +        border-radius: 8px;
+       658 +        padding: 1rem;
+       659 +        margin-bottom: 1rem;
+       660 +        font-family: monospace;
+       661 +      }
+       662 +  
+       663 +      .dns-row {
+       664 +        display: flex;
+       665 +        align-items: center;
+       666 +        padding: 0.5rem 0;
+       667 +        border-bottom: 1px solid rgba(192, 132, 252, 0.1);
+       668 +  
+       669 +        &:last-child {
+       670 +          border-bottom: none;
+       671 +        }
+       672 +      }
+       673 +  
+       674 +      .dns-label {
+       675 +        min-width: 120px;
+       676 +        color: #8e7fa5;
+       677 +        font-size: 0.85rem;
+       678 +      }
+       679 +  
+       680 +      .dns-value {
+       681 +        color: #e6d7ff;
+       682 +        font-size: 0.9rem;
+       683 +        word-break: break-all;
+       684 +      }
+       685 +  
+       686 +      .copy-value {
+       687 +        font-size: 0.8rem;
+       688 +      }
+       689 +  
+       690 +      .dns-note {
+       691 +        background: rgba(234, 179, 8, 0.1);
+       692 +        border: 1px solid rgba(234, 179, 8, 0.3);
+       693 +        border-radius: 8px;
+       694 +        padding: 1rem;
+       695 +        margin: 1rem 0;
+       696 +        color: #facc15;
+       697 +        font-size: 0.9rem;
+       698 +      }
+       699 +  
+       700 +      .mt-4 {
+       701 +        margin-top: 1rem;
+       702 +      }
+       703 +  
+       704 +      .btn-secondary {
+       705 +        display: inline-flex;
+       706 +        align-items: center;
+       707 +        gap: 0.5rem;
+       708 +        padding: 0.75rem 1.5rem;
+       709 +        background: transparent;
+       710 +        border: 1px solid rgba(192, 132, 252, 0.5);
+       711 +        color: #c084fc;
+       712 +        border-radius: 8px;
+       713 +        font-size: 0.95rem;
+       714 +        cursor: pointer;
+       715 +        transition: all 0.3s ease;
+       716 +  
+       717 +        &:hover:not(:disabled) {
+       718 +          background: rgba(192, 132, 252, 0.1);
+       719 +          border-color: #c084fc;
+       720 +        }
+       721 +  
+       722 +        &:disabled {
+       723 +          opacity: 0.5;
+       724 +          cursor: not-allowed;
+       725 +        }
+       726 +      }
+       727 +  
+       728 +      .btn-danger {
+       729 +        display: inline-flex;
+       730 +        align-items: center;
+       731 +        gap: 0.5rem;
+       732 +        padding: 0.75rem 1.5rem;
+       733 +        background: rgba(239, 68, 68, 0.1);
+       734 +        border: 1px solid rgba(239, 68, 68, 0.5);
+       735 +        color: #f87171;
+       736 +        border-radius: 8px;
+       737 +        font-size: 0.95rem;
+       738 +        cursor: pointer;
+       739 +        transition: all 0.3s ease;
+       740 +  
+       741 +        &:hover:not(:disabled) {
+       742 +          background: rgba(239, 68, 68, 0.2);
+       743 +          border-color: #f87171;
+       744 +        }
+       745 +  
+       746 +        &:disabled {
+       747 +          opacity: 0.5;
+       748 +          cursor: not-allowed;
+       749 +        }
+       750 +      }
+       751 +  
+       752 +      .domain-active {
+       753 +        text-align: center;
+       754 +        padding: 2rem;
+       755 +  
+       756 +        .success-icon {
+       757 +          width: 60px;
+       758 +          height: 60px;
+       759 +          background: rgba(34, 197, 94, 0.2);
+       760 +          border: 2px solid #4ade80;
+       761 +          border-radius: 50%;
+       762 +          display: flex;
+       763 +          align-items: center;
+       764 +          justify-content: center;
+       765 +          font-size: 2rem;
+       766 +          color: #4ade80;
+       767 +          margin: 0 auto 1rem;
+       768 +        }
+       769 +  
+       770 +        h3 {
+       771 +          color: #4ade80;
+       772 +          margin: 0 0 0.5rem 0;
+       773 +        }
+       774 +  
+       775 +        p {
+       776 +          color: #b8a9d1;
+       777 +          margin: 0;
+       778 +        }
+       779 +      }
+       780 +  
+       781 +      .ssl-info {
+       782 +        margin-top: 1rem;
+       783 +      }
+       784 +  
+       785 +      .ssl-badge {
+       786 +        display: inline-block;
+       787 +        padding: 0.5rem 1rem;
+       788 +        background: rgba(34, 197, 94, 0.15);
+       789 +        border: 1px solid rgba(34, 197, 94, 0.3);
+       790 +        border-radius: 20px;
+       791 +        color: #4ade80;
+       792 +        font-size: 0.9rem;
+       793 +      }
+       794 +  
+       795 +      .domain-failed {
+       796 +        text-align: center;
+       797 +        padding: 2rem;
+       798 +  
+       799 +        .error-icon {
+       800 +          width: 60px;
+       801 +          height: 60px;
+       802 +          background: rgba(239, 68, 68, 0.2);
+       803 +          border: 2px solid #f87171;
+       804 +          border-radius: 50%;
+       805 +          display: flex;
+       806 +          align-items: center;
+       807 +          justify-content: center;
+       808 +          font-size: 2rem;
+       809 +          color: #f87171;
+       810 +          margin: 0 auto 1rem;
+       811 +        }
+       812 +  
+       813 +        h3 {
+       814 +          color: #f87171;
+       815 +          margin: 0 0 0.5rem 0;
+       816 +        }
+       817 +  
+       818 +        p {
+       819 +          color: #b8a9d1;
+       820 +          margin: 0 0 1.5rem 0;
+       821 +        }
+       822 +      }
+       823 +  
+       824 +      .domain-actions {
+       825 +        margin-top: 2rem;
+       826 +        padding-top: 1.5rem;
+       827 +        border-top: 1px solid rgba(192, 132, 252, 0.15);
+       828 +      }
+       829 +  
+       830 +      .spinner.small {
+       831 +        width: 16px;
+       832 +        height: 16px;
+       833 +        border-width: 2px;
+       834 +      }
+       835 +  
+       836        @media (max-width: 768px) {
+       837          .settings-container {
+       838            padding: 5rem 1rem 1rem 1rem;
+     ...
+       537          .settings-section {
+       538            padding: 1.5rem;
+       539          }
+       540 +  
+       541 +        .domain-value {
+       542 +          flex-direction: column;
+       543 +          align-items: flex-start;
+       544 +          gap: 0.5rem;
+       545 +        }
+       546 +  
+       547 +        .dns-row {
+       548 +          flex-direction: column;
+       549 +          align-items: flex-start;
+       550 +          gap: 0.25rem;
+       551 +        }
+       552 +  
+       553 +        .dns-label {
+       554 +          min-width: auto;
+       555 +        }
+       556        }
+       557      `]
+       558    })
+
+● Now let me update the component class with domain management properties and methods.
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/pages/ten
+        ant-settings/tenant-settings.component.ts)
+  ⎿  Added 110 lines                                                     
+       875      private authService = inject(AuthService);
+       876      private tenantService = inject(TenantService);
+       877      private analytics = inject(AnalyticsService);
+       878 +    domainService = inject(DomainManagementService);
+       879    
+       880      changingPassword = signal(false);
+       881      passwordError = signal('');
+       882      passwordSuccess = signal('');
+       883 +    domainError = signal('');
+       884    
+       885      userEmail = computed(() => 
+             this.authService.currentUser()?.email || 'N/A');
+       886      userRole = computed(() => {
+     ...
+       889      });
+       890      tenantInfo = computed(() => 
+             this.tenantService.currentTenant());
+       891    
+       892 +    // Check if current tier allows custom domains
+       893 +    canUseCustomDomain = computed(() => {
+       894 +      const tenant = this.tenantInfo();
+       895 +      if (!tenant) return false;
+       896 +      return 
+           + TIER_FEATURES[tenant.subscriptionTier]?.customDomain ?? 
+           + false;
+       897 +    });
+       898 +  
+       899      passwordForm = this.fb.nonNullable.group({
+       900        currentPassword: ['', [Validators.required]],
+       901        newPassword: ['', [Validators.required, 
+             Validators.minLength(6)]],
+     ...
+        897        validators: this.passwordMatchValidator
+        898      });
+        899    
+        900 +    // Domain form with validation pattern for valid 
+            + hostnames
+        901 +    domainForm = this.fb.nonNullable.group({
+        902 +      hostname: ['', [
+        903 +        Validators.required,
+        904 +        Validators.pattern(/^(?!:\/\/)([a-zA-Z0-9-_]+\.)*[a-
+            + zA-Z0-9][a-zA-Z0-9-_]+\.[a-zA-Z]{2,11}$/)
+        905 +      ]]
+        906 +    });
+        907 +  
+        908      ngOnInit() {
+        909        this.analytics.trackPageView('tenant_settings');
+        910      }
+        911    
+        912 +    /**
+        913 +     * Add a custom domain for the tenant
+        914 +     */
+        915 +    addCustomDomain() {
+        916 +      if (this.domainForm.invalid) {
+        917 +        this.domainForm.markAllAsTouched();
+        918 +        return;
+        919 +      }
+        920 +  
+        921 +      this.domainError.set('');
+        922 +      const { hostname } = this.domainForm.getRawValue();
+        923 +  
+        924 +      this.domainService.addCustomDomain(hostname.toLowerCas
+            + e().trim()).subscribe({
+        925 +        next: (result) => {
+        926 +          if (result.success) {
+        927 +            this.domainForm.reset();
+        928 +            
+            + this.analytics.trackCustomEvent('custom_domain_added', {
+        929 +              hostname,
+        930 +              success: true
+        931 +            });
+        932 +            // Refresh tenant data
+        933 +            this.tenantService.resolveTenant();
+        934 +          } else {
+        935 +            this.domainError.set(result.error || 'Failed to 
+            + add domain');
+        936 +            
+            + this.analytics.trackCustomEvent('custom_domain_added', {
+        937 +              hostname,
+        938 +              success: false,
+        939 +              error: result.error
+        940 +            });
+        941 +          }
+        942 +        },
+        943 +        error: (err) => {
+        944 +          this.domainError.set(err.message || 'Failed to add
+            +  domain');
+        945 +        }
+        946 +      });
+        947 +    }
+        948 +  
+        949 +    /**
+        950 +     * Check the current domain verification status
+        951 +     */
+        952 +    checkDomainStatus() {
+        953 +      this.domainService.verifyDomain().subscribe({
+        954 +        next: (result) => {
+        955 +          if (result.success) {
+        956 +            // Refresh tenant data to get updated status
+        957 +            this.tenantService.resolveTenant();
+        958 +            
+            + this.analytics.trackCustomEvent('domain_status_checked', {
+        959 +              status: result.status
+        960 +            });
+        961 +          }
+        962 +        }
+        963 +      });
+        964 +    }
+        965 +  
+        966 +    /**
+        967 +     * Confirm and remove the custom domain
+        968 +     */
+        969 +    confirmRemoveDomain() {
+        970 +      const tenant = this.tenantInfo();
+        971 +      if (!tenant?.customDomainConfig?.hostname) return;
+        972 +  
+        973 +      const confirmed = confirm(
+        974 +        `Are you sure you want to remove the custom domain 
+            + "${tenant.customDomainConfig.hostname}"?\n\n` +
+        975 +        `Your site will revert to using 
+            + ${tenant.slug}.recreate-studio.com`
+        976 +      );
+        977 +  
+        978 +      if (confirmed) {
+        979 +        this.removeCustomDomain();
+        980 +      }
+        981 +    }
+        982 +  
+        983 +    /**
+        984 +     * Remove the custom domain
+        985 +     */
+        986 +    private removeCustomDomain() {
+        987 +      const tenant = this.tenantInfo();
+        988 +  
+        989 +      this.domainService.removeCustomDomain().subscribe({
+        990 +        next: (result) => {
+        991 +          if (result.success) {
+        992 +            
+            + this.analytics.trackCustomEvent('custom_domain_removed', {
+        993 +              hostname: 
+            + tenant?.customDomainConfig?.hostname,
+        994 +              success: true
+        995 +            });
+        996 +            // Refresh tenant data
+        997 +            this.tenantService.resolveTenant();
+        998 +          } else {
+        999 +            this.domainError.set(result.error || 'Failed to 
+            + remove domain');
+       1000 +          }
+       1001 +        }
+       1002 +      });
+       1003 +    }
+       1004 +  
+       1005      passwordMatchValidator(group: any) {
+       1006        const newPassword = group.get('newPassword')?.value;
+       1007        const confirmPassword = 
+              group.get('confirmPassword')?.value;
+
+● Let me verify the build works.
+
+● Bash(cd /home/mnodson/development/recreate-studio/recreate-studio-website &&
+      npm run build 2>&1 | tail -50)
+  ⎿ ▲ [WARNING] Unexpected "{" [plugin angular-compiler] [css-syntax-error]
+
+        angular:styles/component:css;a524f20a5cbfaa4e24f63d30f9e11cf974ac38
+    … +60 lines (ctrl+o to expand)
+
+
+
+● Let me fix the TypeScript errors in the template.
+
+● Update(~/development/recreate-studio/recreate-studio-website/src/app/pages/ten
+        ant-settings/tenant-settings.component.ts)
+  ⎿  Added 3 lines, removed 3 lines                                     
+       151                            </div>
+       152                          </div>
+       153    
+       154 -                        @if 
+           -  (tenant.customDomainConfig.verificationRecords?.txt) {
+       154 +                        @if 
+           +  (tenant.customDomainConfig.verificationRecords?.txt
+           +  ; as txtRecord) {
+       155                            <p class="mt-4">For ownership 
+             verification, also add this TXT record:</p>
+       156                            <div class="dns-record">
+       157                              <div class="dns-row">
+     ...
+       160                              </div>
+       161                              <div class="dns-row">
+       162                                <span 
+             class="dns-label">Name/Host</span>
+       163 -                              <span class="dns-value">{{ 
+           -  tenant.customDomainConfig.verificationRecords.txt.
+           -  name }}</span>
+       163 +                              <span class="dns-value">{{ 
+           +  txtRecord.name }}</span>
+       164                              </div>
+       165                              <div class="dns-row">
+       166                                <span 
+             class="dns-label">Value</span>
+       167 -                              <span class="dns-value 
+           -  copy-value">{{ tenant.
+           -  customDomainConfig.verificationRecords.txt.value }}</span>
+       167 +                              <span class="dns-value 
+           +  copy-value">{{ txtRecord.value }}</span>
+       168                              </div>
+       169                            </div>
+       170                          }
+
+● Bash(npm run build 2>&1 | tail -30)
+  ⎿        2 │         {{ customCSS() }}
+             ╵         ^
+     … +37 lines (ctrl+o to expand)
+
+● Build successful. Now let me create the setup documentation.
+
+● Write(~/development/recreate-studio/recreate-studio-website/DNS_SETUP.md)
+  ⎿  Wrote 218 lines to ../DNS_SETUP.md                                    
+     # DNS & Domain Management Setup Guide
+     This guide covers setting up DNS for the Recreate Studio multi-tenant
+     platform, including wildcard subdomains for Basic tier and custom
+     domains for Premium/Enterprise tiers.
+     ## Architecture Overview
+     ```
+     ┌─────────────────────────────────────────────────────────────────┐
+     │                        BASIC TIER                                │
+     │  *.recreate-studio.com (Wildcard DNS)                           │
+     … +208 lines (ctrl+o to expand)
+
+● Let me install the functions dependencies to verify the setup.
+
+● Bash(cd /home/mnodson/development/recreate-studio/recreate-studio-website/func
+      tions && npm install 2>&1)
+  ⎿  added 242 packages, and audited 243 packages in 18s
+
+     29 packages are looking for funding
+     … +3 lines (ctrl+o to expand)
+
+● Bash(npm run build 2>&1) timeout: 1m 0s
+  ⎿  Error: Exit code 2
+
+     > recreate-studio-functions@1.0.0 build
+     > tsc
+
+     src/index.ts(3,36): error TS6133: 'Timestamp' is declared but its value is 
+     never read.
+     src/scheduled-tasks.ts(3,48): error TS6133: 'SAAS_DOMAIN' is declared but 
+     its value is never read.
+
+● Update(src/index.ts)
+  ⎿  Added 1 line, removed 1 line                                        
+       1    import { onCall, HttpsError } from 
+           'firebase-functions/v2/https';
+       2    import { initializeApp } from 'firebase-admin/app';
+       3 -  import { getFirestore, FieldValue, Timestamp 
+         -  } from 'firebase-admin/firestore';
+       3 +  import { getFirestore, FieldValue 
+         +  } from 'firebase-admin/firestore';
+       4    import { cloudflareApiToken, cloudflareZoneId, SAAS_DOMAIN } 
+           from './config';
+       5    import { CloudflareService } from './cloudflare-service';
+       6    
+
+● Update(src/scheduled-tasks.ts)
+  ⎿  Added 1 line, removed 1 line                                        
+       1    import { onSchedule } from 'firebase-functions/v2/scheduler';
+       2    import { getFirestore, FieldValue } from 
+           'firebase-admin/firestore';
+       3 -  import { cloudflareApiToken, cloudflareZoneId, SAAS_DOMAIN 
+         -  } from './config';
+       3 +  import { cloudflareApiToken, cloudflareZoneId 
+         +  } from './config';
+       4    import { CloudflareService } from './cloudflare-service';
+       5    
+       6    const db = getFirestore();
+
+● Bash(npm run build 2>&1) timeout: 1m 0s
+  ⎿  > recreate-studio-functions@1.0.0 build
+     > tsc
+
+● All implementations complete. Here's a summary of what was built:
+
+  Implementation Summary
+
+  Files Created/Modified
+
+  New Files:
+  | File                                          | Purpose                                                                |
+  |-----------------------------------------------|------------------------------------------------------------------------|
+  | functions/package.json                        | Cloud Functions package config                                         |
+  | functions/tsconfig.json                       | TypeScript config for functions                                        |
+  | functions/src/index.ts                        | Callable functions (addCustomDomain, verifyDomain, removeCustomDomain) |
+  | functions/src/cloudflare-service.ts           | Cloudflare for SaaS API integration                                    |
+  | functions/src/config.ts                       | Configuration (secrets, domain settings)                               |
+  | functions/src/scheduled-tasks.ts              | Hourly domain status checker                                           |
+  | src/app/services/domain-management.service.ts | Angular service for domain operations                                  |
+  | DNS_SETUP.md                                  | Complete setup documentation                                           |
+
+  Modified Files:
+  | File                                                       | Changes                                                                 |
+  |------------------------------------------------------------|-------------------------------------------------------------------------|
+  | src/app/models/tenant.model.ts                             | Added DomainConfig, DomainStatus, request/response types, TIER_FEATURES |
+  | src/app/app.config.ts                                      | Added Firebase Functions provider                                       |
+  | src/app/pages/tenant-settings/tenant-settings.component.ts | Added Domain Settings UI section                                        |
+  | firebase.json                                              | Added functions configuration                                           |
+  | .gitignore                                                 | Added functions ignores                                                 |
+
+  ---
+  Tier-Based Feature Access
+
+  | Feature                              | Basic | Premium | Enterprise |
+  |--------------------------------------|-------|---------|------------|
+  | Subdomain (slug.recreate-studio.com) | ✅    | ✅      | ✅         |
+  | Custom Domain                        | ❌    | ✅      | ✅         |
+
+  ---
+  Next Steps to Deploy
+
+  1. Set up Cloudflare for SaaS (see DNS_SETUP.md)
+  2. Configure secrets:
+  firebase functions:secrets:set CLOUDFLARE_API_TOKEN
+  firebase functions:secrets:set CLOUDFLARE_ZONE_ID
+  3. Deploy functions:
+  cd functions && npm run build
+  firebase deploy --only functions
+  4. Set up wildcard DNS on GoDaddy:
+  Type: CNAME | Name: * | Value: recreate-1eaa9.web.app
+  5. Add wildcard domain to Firebase Hosting Console
+
+
+

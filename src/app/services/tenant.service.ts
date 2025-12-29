@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import {
   Firestore,
   collection,
@@ -31,6 +31,12 @@ export class TenantService {
 
   /** Observable version of current tenant for reactive updates */
   currentTenant$ = toObservable(this.currentTenant);
+
+  /** Computed signal to check if current tenant is the platform tenant */
+  isPlatformTenant = computed(() => {
+    const tenant = this.currentTenant();
+    return tenant?.isPlatformTenant === true;
+  });
 
   /**
    * Resolve tenant based on current context
@@ -112,7 +118,7 @@ export class TenantService {
       const q = query(
         collection(this.firestore, 'tenants'),
         where('domain', '==', domain),
-        where('status', '==', 'active'),
+        where('status', 'in', ['active', 'trial']),
         limit(1)
       );
 
@@ -138,7 +144,7 @@ export class TenantService {
       const q = query(
         collection(this.firestore, 'tenants'),
         where('slug', '==', slug.toLowerCase()),
-        where('status', '==', 'active'),
+        where('status', 'in', ['active', 'trial']),
         limit(1)
       );
 
@@ -258,6 +264,7 @@ export class TenantService {
       adminEmails: data.adminEmails || [],
       themeId: data.themeId,
       features: data.features,
+      isPlatformTenant: data.isPlatformTenant || false,
       trialExpiresAt: data.trialExpiresAt instanceof Timestamp
         ? data.trialExpiresAt.toDate()
         : data.trialExpiresAt,
@@ -267,8 +274,65 @@ export class TenantService {
         : data.createdAt,
       updatedAt: data.updatedAt instanceof Timestamp
         ? data.updatedAt.toDate()
-        : data.updatedAt
+        : data.updatedAt,
+      // Stripe subscription data
+      stripe: data.stripe ? {
+        customerId: data.stripe.customerId,
+        subscriptionId: data.stripe.subscriptionId,
+        subscriptionStatus: data.stripe.subscriptionStatus,
+        currentPeriodEnd: data.stripe.currentPeriodEnd instanceof Timestamp
+          ? data.stripe.currentPeriodEnd.toDate()
+          : data.stripe.currentPeriodEnd,
+        cancelAtPeriodEnd: data.stripe.cancelAtPeriodEnd,
+        priceId: data.stripe.priceId,
+        billingInterval: data.stripe.billingInterval,
+        paymentMethodLast4: data.stripe.paymentMethodLast4,
+        paymentMethodBrand: data.stripe.paymentMethodBrand,
+      } : undefined,
+      paymentStatus: data.paymentStatus,
+      gracePeriodEndsAt: data.gracePeriodEndsAt instanceof Timestamp
+        ? data.gracePeriodEndsAt.toDate()
+        : data.gracePeriodEndsAt,
     };
+  }
+
+  /**
+   * Refresh current tenant data from Firestore
+   * Useful after subscription changes or other updates
+   */
+  async refreshTenant(): Promise<Tenant | null> {
+    const currentId = this.currentTenant()?.id;
+    if (!currentId) {
+      return null;
+    }
+
+    this.loading.set(true);
+
+    try {
+      const docRef = doc(this.firestore, 'tenants', currentId);
+      const docSnap = await getDoc(docRef);
+
+      if (!docSnap.exists()) {
+        this.loading.set(false);
+        return null;
+      }
+
+      const tenant = this.convertTenant(docSnap.id, docSnap.data());
+      this.currentTenant.set(tenant);
+      this.loading.set(false);
+
+      console.log('[TenantService] Tenant refreshed:', {
+        id: tenant.id,
+        subscriptionStatus: tenant.stripe?.subscriptionStatus,
+        status: tenant.status
+      });
+
+      return tenant;
+    } catch (error) {
+      console.error('Error refreshing tenant:', error);
+      this.loading.set(false);
+      return null;
+    }
   }
 
   /**

@@ -1,4 +1,4 @@
-import { Component, signal, inject } from '@angular/core';
+import { Component, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -6,11 +6,13 @@ import { Auth, createUserWithEmailAndPassword, sendPasswordResetEmail, signInWit
 import { getApp, FirebaseApp, initializeApp, deleteApp } from '@angular/fire/app';
 import { getAuth } from 'firebase/auth';
 import { SuperAdminTenantService } from '../../../services/super-admin-tenant.service';
-import { Tenant } from '../../../models/tenant.model';
+import { PageLayoutService } from '../../../services/page-layout.service';
+import { DomainManagementService } from '../../../services/domain-management.service';
+import { Tenant, TIER_FEATURES, DomainConfig } from '../../../models/tenant.model';
+import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-tenant-create',
-  standalone: true,
   imports: [CommonModule, RouterLink, ReactiveFormsModule],
   template: `
     <div class="super-admin-container">
@@ -49,24 +51,24 @@ import { Tenant } from '../../../models/tenant.model';
               }
             </div>
 
-            <div class="form-row">
-              <div class="form-group">
-                <label for="slug">URL Slug *</label>
-                <input
-                  id="slug"
-                  type="text"
-                  formControlName="slug"
-                  placeholder="e.g., john-doe"
-                  class="form-control"
-                  [class.error]="isFieldInvalid('slug')" />
-                <small class="help-text">Used in subdomain: <code>{{ tenantForm.get('slug')?.value || 'slug' }}.yourplatform.com</code></small>
-                @if (isFieldInvalid('slug')) {
-                  <span class="error-message">Valid slug is required (lowercase, hyphens only)</span>
-                }
-              </div>
+            <div class="form-group">
+              <label for="slug">URL Slug *</label>
+              <input
+                id="slug"
+                type="text"
+                formControlName="slug"
+                placeholder="e.g., john-doe"
+                class="form-control"
+                [class.error]="isFieldInvalid('slug')" />
+              <small class="help-text">Subdomain: <code>{{ tenantForm.get('slug')?.value || 'slug' }}.photodeck.us</code></small>
+              @if (isFieldInvalid('slug')) {
+                <span class="error-message">Valid slug is required (lowercase, hyphens only)</span>
+              }
+            </div>
 
+            @if (selectedTierFeatures().customDomain) {
               <div class="form-group">
-                <label for="domain">Custom Domain *</label>
+                <label for="domain">Custom Domain (Optional)</label>
                 <input
                   id="domain"
                   type="text"
@@ -74,12 +76,23 @@ import { Tenant } from '../../../models/tenant.model';
                   placeholder="e.g., johndoephotography.com"
                   class="form-control"
                   [class.error]="isFieldInvalid('domain')" />
-                <small class="help-text">Primary domain for this tenant</small>
+                <small class="help-text">Premium/Enterprise feature - leave blank to use subdomain only</small>
                 @if (isFieldInvalid('domain')) {
-                  <span class="error-message">Valid domain is required</span>
+                  <span class="error-message">Invalid domain format</span>
                 }
               </div>
-            </div>
+            } @else {
+              <div class="form-group">
+                <div class="upgrade-notice">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  <span>Custom domains require Premium or Enterprise tier</span>
+                </div>
+              </div>
+            }
           </div>
 
           <!-- Owner Information -->
@@ -142,12 +155,49 @@ import { Tenant } from '../../../models/tenant.model';
                 <select
                   id="subscriptionTier"
                   formControlName="subscriptionTier"
-                  class="form-control">
-                  <option value="basic">Basic</option>
-                  <option value="premium">Premium</option>
-                  <option value="enterprise">Enterprise</option>
+                  class="form-control"
+                  (change)="onTierChange()">
+                  <option value="basic">Basic - $19/mo</option>
+                  <option value="premium">Premium - $49/mo</option>
+                  <option value="enterprise">Enterprise - $99/mo</option>
                 </select>
-                <small class="help-text">Feature access level</small>
+              </div>
+            </div>
+
+            <!-- Tier Features Display -->
+            <div class="tier-features-display">
+              <h4>Included Features</h4>
+              <div class="features-grid">
+                <div class="feature-item">
+                  <span class="feature-label">Client Galleries</span>
+                  <span class="feature-value">{{ selectedTierFeatures().maxGalleries }}</span>
+                </div>
+                <div class="feature-item">
+                  <span class="feature-label">Storage</span>
+                  <span class="feature-value">{{ selectedTierFeatures().maxStorageGB }} GB</span>
+                </div>
+                <div class="feature-item">
+                  <span class="feature-label">Custom Pages</span>
+                  <span class="feature-value">{{ selectedTierFeatures().maxPages }}</span>
+                </div>
+                <div class="feature-item">
+                  <span class="feature-label">Custom Domain</span>
+                  <span class="feature-value" [class.enabled]="selectedTierFeatures().customDomain" [class.disabled]="!selectedTierFeatures().customDomain">
+                    {{ selectedTierFeatures().customDomain ? 'Yes' : 'No' }}
+                  </span>
+                </div>
+                <div class="feature-item">
+                  <span class="feature-label">Analytics</span>
+                  <span class="feature-value" [class.enabled]="selectedTierFeatures().analyticsEnabled" [class.disabled]="!selectedTierFeatures().analyticsEnabled">
+                    {{ selectedTierFeatures().analyticsEnabled ? 'Yes' : 'No' }}
+                  </span>
+                </div>
+                <div class="feature-item">
+                  <span class="feature-label">Promotions</span>
+                  <span class="feature-value" [class.enabled]="selectedTierFeatures().promotionsEnabled" [class.disabled]="!selectedTierFeatures().promotionsEnabled">
+                    {{ selectedTierFeatures().promotionsEnabled ? 'Yes' : 'No' }}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -178,6 +228,56 @@ import { Tenant } from '../../../models/tenant.model';
               </svg>
               <span>{{ successMessage() }}</span>
             </div>
+
+            <!-- DNS Verification Records -->
+            @if (domainSetupResult()?.verificationRecords) {
+              <div class="dns-records-panel">
+                <h4>DNS Configuration Required</h4>
+                <p class="dns-instructions">Add these DNS records to your domain registrar:</p>
+
+                @if (domainSetupResult()?.verificationRecords?.cname) {
+                  <div class="dns-record">
+                    <span class="record-type">CNAME</span>
+                    <div class="record-details">
+                      <div class="record-row">
+                        <span class="record-label">Name:</span>
+                        <code>{{ domainSetupResult()?.verificationRecords?.cname?.name }}</code>
+                      </div>
+                      <div class="record-row">
+                        <span class="record-label">Target:</span>
+                        <code>{{ domainSetupResult()?.verificationRecords?.cname?.target }}</code>
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                @if (domainSetupResult()?.verificationRecords?.txt) {
+                  <div class="dns-record">
+                    <span class="record-type">TXT</span>
+                    <div class="record-details">
+                      <div class="record-row">
+                        <span class="record-label">Name:</span>
+                        <code>{{ domainSetupResult()?.verificationRecords?.txt?.name }}</code>
+                      </div>
+                      <div class="record-row">
+                        <span class="record-label">Value:</span>
+                        <code class="txt-value">{{ domainSetupResult()?.verificationRecords?.txt?.value }}</code>
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                <p class="dns-note">DNS changes may take up to 24-48 hours to propagate. The domain status will update automatically.</p>
+
+                <button type="button" class="btn-continue" (click)="navigateToTenants()">
+                  Continue to Tenant List
+                </button>
+              </div>
+            }
+
+            @if (!domainSetupResult()) {
+              <p class="redirect-note">Redirecting to tenant list...</p>
+            }
           }
 
           <!-- Error Display -->
@@ -425,9 +525,184 @@ import { Tenant } from '../../../models/tenant.model';
       to { transform: rotate(360deg); }
     }
 
+    .upgrade-notice {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 8px;
+      color: #fbbf24;
+      font-size: 0.85rem;
+    }
+
+    .tier-features-display {
+      margin-top: 1.5rem;
+      padding: 1rem;
+      background: rgba(192, 132, 252, 0.05);
+      border: 1px solid rgba(192, 132, 252, 0.2);
+      border-radius: 8px;
+    }
+
+    .tier-features-display h4 {
+      margin: 0 0 1rem 0;
+      color: var(--text-light);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+    }
+
+    .feature-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0.75rem;
+      background: var(--dark-bg);
+      border-radius: 6px;
+    }
+
+    .feature-label {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    .feature-value {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--text-light);
+    }
+
+    .feature-value.enabled {
+      color: #10b981;
+    }
+
+    .feature-value.disabled {
+      color: #ef4444;
+    }
+
+    .dns-records-panel {
+      margin-top: 1.5rem;
+      padding: 1.5rem;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 8px;
+    }
+
+    .dns-records-panel h4 {
+      margin: 0 0 0.5rem 0;
+      color: #60a5fa;
+      font-size: 1rem;
+    }
+
+    .dns-instructions {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin: 0 0 1rem 0;
+    }
+
+    .dns-record {
+      display: flex;
+      gap: 1rem;
+      padding: 1rem;
+      background: var(--dark-bg);
+      border-radius: 6px;
+      margin-bottom: 0.75rem;
+    }
+
+    .record-type {
+      background: rgba(59, 130, 246, 0.2);
+      color: #60a5fa;
+      padding: 0.25rem 0.75rem;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      height: fit-content;
+    }
+
+    .record-details {
+      flex: 1;
+    }
+
+    .record-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .record-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .record-label {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      min-width: 60px;
+    }
+
+    .record-details code {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-light);
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      word-break: break-all;
+    }
+
+    .txt-value {
+      max-width: 400px;
+      overflow-wrap: break-word;
+    }
+
+    .dns-note {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      margin: 1rem 0 0 0;
+      font-style: italic;
+    }
+
+    .btn-continue {
+      margin-top: 1.5rem;
+      padding: 0.75rem 1.5rem;
+      background: var(--primary-purple);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-continue:hover {
+      background: var(--secondary-purple);
+      transform: translateY(-1px);
+    }
+
+    .redirect-note {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-top: 1rem;
+      font-style: italic;
+    }
+
     @media (max-width: 768px) {
       .form-row {
         grid-template-columns: 1fr;
+      }
+
+      .features-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .dns-record {
+        flex-direction: column;
+        gap: 0.5rem;
       }
     }
   `]
@@ -436,11 +711,22 @@ export class TenantCreateComponent {
   private fb = inject(FormBuilder);
   private auth = inject(Auth);
   private tenantService = inject(SuperAdminTenantService);
+  private pageLayoutService = inject(PageLayoutService);
+  private domainManagementService = inject(DomainManagementService);
   private router = inject(Router);
 
   submitting = signal(false);
   submitError = signal<string | null>(null);
   successMessage = signal<string | null>(null);
+  domainSetupResult = signal<DomainConfig | null>(null);
+
+  // Track selected tier for reactive updates
+  private selectedTier = signal<'basic' | 'premium' | 'enterprise'>('basic');
+
+  // Computed: Get features for selected tier
+  selectedTierFeatures = computed(() => {
+    return TIER_FEATURES[this.selectedTier()];
+  });
 
   tenantForm: FormGroup;
 
@@ -448,7 +734,7 @@ export class TenantCreateComponent {
     this.tenantForm = this.fb.group({
       businessName: ['', [Validators.required]],
       slug: ['', [Validators.required, Validators.pattern(/^[a-z0-9-]+$/)]],
-      domain: ['', [Validators.required, Validators.pattern(/^[a-z0-9.-]+\.[a-z]{2,}$/)]],
+      domain: ['', [Validators.pattern(/^[a-z0-9.-]+\.[a-z]{2,}$/)]], // Optional, validated if provided
       ownerName: ['', [Validators.required]],
       ownerEmail: ['', [Validators.required, Validators.email]],
       status: ['trial', [Validators.required]],
@@ -466,6 +752,23 @@ export class TenantCreateComponent {
         this.tenantForm.patchValue({ slug }, { emitEvent: false });
       }
     });
+
+    // Watch for tier changes to update feature display
+    this.tenantForm.get('subscriptionTier')?.valueChanges.subscribe(tier => {
+      this.selectedTier.set(tier);
+      // Clear domain if downgrading to basic
+      if (tier === 'basic') {
+        this.tenantForm.patchValue({ domain: '' }, { emitEvent: false });
+      }
+    });
+  }
+
+  /**
+   * Handle tier selection change
+   */
+  onTierChange(): void {
+    const tier = this.tenantForm.get('subscriptionTier')?.value;
+    this.selectedTier.set(tier);
   }
 
   isFieldInvalid(fieldName: string): boolean {
@@ -536,18 +839,36 @@ export class TenantCreateComponent {
       ];
 
       // Step 3: Create tenant with userId
+      const tierFeatures = TIER_FEATURES[formValue.subscriptionTier as keyof typeof TIER_FEATURES];
+      const subdomain = `${formValue.slug}.photodeck.us`;
+      const hasCustomDomain = formValue.domain && formValue.domain.trim() !== '';
+
       const tenantData: Omit<Tenant, 'id' | 'createdAt' | 'updatedAt'> = {
         userId, // Link tenant to Firebase Auth user
         businessName: formValue.businessName,
         slug: formValue.slug,
-        domain: formValue.domain,
+        // Primary domain: custom domain if provided, otherwise subdomain
+        domain: hasCustomDomain ? formValue.domain : subdomain,
+        // Always store the subdomain
+        subdomains: [subdomain],
         ownerName: formValue.ownerName,
         ownerEmail: ownerEmail,
         contactEmail: ownerEmail, // Default to owner email
         status: formValue.status,
         subscriptionTier: formValue.subscriptionTier,
-        adminEmails
+        adminEmails,
+        // Auto-populate features based on tier
+        features: {
+          maxGalleries: tierFeatures.maxGalleries,
+          maxStorageGB: tierFeatures.maxStorageGB,
+          maxPages: tierFeatures.maxPages,
+          customDomain: tierFeatures.customDomain,
+          analyticsEnabled: tierFeatures.analyticsEnabled,
+          promotionsEnabled: tierFeatures.promotionsEnabled
+        }
       };
+
+      // Note: customDomainConfig will be set by the Cloudflare function if a custom domain is provided
 
       console.log('📝 Attempting to create tenant in Firestore with data:', tenantData);
 
@@ -555,29 +876,77 @@ export class TenantCreateComponent {
         next: async (tenantId) => {
           console.log('✅ Tenant created successfully in Firestore! ID:', tenantId);
 
-          // Step 4: Send password reset email
+          // Step 4: Create subdomain DNS record in Cloudflare
+          try {
+            console.log('🌐 Creating subdomain DNS record for:', formValue.slug);
+            const dnsResult = await firstValueFrom(
+              this.domainManagementService.createSubdomainDns(tenantId, formValue.slug)
+            );
+
+            if (dnsResult.success) {
+              console.log('✅ Subdomain DNS record created:', dnsResult.dnsRecord);
+            } else {
+              console.warn('⚠️ Subdomain DNS creation failed:', dnsResult.error);
+            }
+          } catch (dnsError) {
+            console.warn('⚠️ Error creating subdomain DNS record:', dnsError);
+            // Don't fail tenant creation if DNS setup fails - can be retried later
+          }
+
+          // Step 5: Create default core pages for the tenant
+          try {
+            await this.pageLayoutService.createDefaultCorePages(tenantId);
+            console.log('✅ Default core pages created for tenant');
+          } catch (pageError) {
+            console.warn('⚠️ Error creating default core pages:', pageError);
+            // Don't fail tenant creation if pages fail - they can be created later
+          }
+
+          // Step 6: Set up custom domain via Cloudflare if provided (Premium/Enterprise only)
+          let domainSetupMessage = '';
+          if (hasCustomDomain && tierFeatures.customDomain) {
+            try {
+              console.log('🌐 Setting up custom domain via Cloudflare:', formValue.domain);
+              const domainResult = await firstValueFrom(
+                this.domainManagementService.addCustomDomainForTenant(tenantId, formValue.domain)
+              );
+
+              if (domainResult.success && domainResult.domainConfig) {
+                console.log('✅ Custom domain setup initiated:', domainResult.domainConfig);
+                this.domainSetupResult.set(domainResult.domainConfig);
+                domainSetupMessage = ` Custom domain ${formValue.domain} setup initiated - DNS configuration required.`;
+              } else {
+                console.warn('⚠️ Custom domain setup failed:', domainResult.error);
+                domainSetupMessage = ` Custom domain setup failed: ${domainResult.error}. You can configure it later in tenant settings.`;
+              }
+            } catch (domainError: any) {
+              console.warn('⚠️ Error setting up custom domain:', domainError);
+              domainSetupMessage = ` Custom domain setup error: ${domainError.message || 'Unknown error'}. You can configure it later in tenant settings.`;
+            }
+          }
+
+          // Step 7: Send password reset email
           try {
             await sendPasswordResetEmail(this.auth, ownerEmail);
             this.successMessage.set(
-              `Tenant created successfully! A password reset email has been sent to ${ownerEmail}. ` +
-              `The tenant owner can use it to set their password and log in.`
+              `Tenant created successfully! A password reset email has been sent to ${ownerEmail}.${domainSetupMessage}`
             );
-
-            // Redirect after showing success message
-            setTimeout(() => {
-              this.router.navigate(['/super-admin/tenants']);
-            }, 5000);
           } catch (emailError) {
             console.warn('Error sending password reset email:', emailError);
             this.successMessage.set(
               `Tenant created successfully! However, the password reset email could not be sent. ` +
-              `Please manually send a password reset link to ${ownerEmail}.`
+              `Please manually send a password reset link to ${ownerEmail}.${domainSetupMessage}`
             );
+          }
 
+          // Only auto-redirect if no DNS records to display
+          if (!this.domainSetupResult()) {
             setTimeout(() => {
               this.router.navigate(['/super-admin/tenants']);
-            }, 5000);
+            }, 3000);
           }
+
+          this.submitting.set(false);
         },
         error: async (err) => {
           console.error('❌ Error creating tenant in Firestore:', err);
@@ -642,6 +1011,13 @@ export class TenantCreateComponent {
       this.submitError.set(errorMessage);
       this.submitting.set(false);
     }
+  }
+
+  /**
+   * Navigate to tenant list
+   */
+  navigateToTenants(): void {
+    this.router.navigate(['/super-admin/tenants']);
   }
 
   /**

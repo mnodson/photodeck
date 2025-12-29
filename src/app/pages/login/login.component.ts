@@ -5,6 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Auth, signInWithEmailAndPassword, sendPasswordResetEmail } from '@angular/fire/auth';
 import { AuthService } from '../../services/auth.service';
 import { AnalyticsService } from '../../services/analytics.service';
+import { TenantService } from '../../services/tenant.service';
 
 @Component({
   selector: 'app-login',
@@ -351,6 +352,7 @@ export class LoginComponent implements OnInit {
   private fb = inject(FormBuilder);
   private auth = inject(Auth);
   private authService = inject(AuthService);
+  private tenantService = inject(TenantService);
   private router = inject(Router);
   private analytics = inject(AnalyticsService);
 
@@ -518,7 +520,19 @@ export class LoginComponent implements OnInit {
     if (this.authService.isSuperAdmin()) {
       this.router.navigate(['/super-admin']);
     } else {
-      this.router.navigate(['/gallery-admin']);
+      // Check if tenant has active subscription
+      const tenant = this.tenantService.currentTenant();
+      const hasActiveSubscription =
+        tenant?.stripe?.subscriptionStatus === 'active' ||
+        tenant?.stripe?.subscriptionStatus === 'trialing' ||
+        tenant?.status === 'trial';
+
+      if (!hasActiveSubscription) {
+        // Redirect to billing if no active subscription
+        this.router.navigate(['/billing']);
+      } else {
+        this.router.navigate(['/gallery-admin']);
+      }
     }
   }
 }

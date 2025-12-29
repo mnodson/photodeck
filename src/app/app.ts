@@ -1,7 +1,8 @@
-import { Component, signal, inject } from '@angular/core';
+import { Component, signal, inject, computed } from '@angular/core';
 import { RouterOutlet, Router, NavigationStart, NavigationEnd, NavigationCancel, NavigationError } from '@angular/router';
 import { NavigationComponent } from './components/navigation.component';
 import { PromotionalBannerComponent } from './components/promotional-banner.component';
+import { TenantService } from './services/tenant.service';
 import { shutterAnimation } from './route-animations';
 import { filter } from 'rxjs/operators';
 
@@ -14,8 +15,21 @@ import { filter } from 'rxjs/operators';
 })
 export class App {
   private router = inject(Router);
+  private tenantService = inject(TenantService);
   shutterActive = signal(false);
-  showNavigation = signal(true);
+  private navigationVisible = signal(true);
+  private currentUrl = signal('/');
+
+  // Computed: Hide navigation for platform landing page, shared galleries, and billing
+  showNavigation = computed(() => {
+    const isPlatform = this.tenantService.isPlatformTenant();
+    const url = this.currentUrl();
+    const isSharedGallery = url.includes('/gallery/shared/');
+    const isPlatformLanding = isPlatform && (url === '/' || url === '');
+    const isBillingPage = url.startsWith('/billing');
+
+    return this.navigationVisible() && !isSharedGallery && !isPlatformLanding && !isBillingPage;
+  });
 
   constructor() {
     // Listen to navigation events
@@ -36,10 +50,11 @@ export class App {
         setTimeout(() => this.shutterActive.set(false), 600);
       }
 
-      // Hide navigation and shutter animation for shared gallery route
+      // Update current URL for navigation visibility
       if (event instanceof NavigationEnd) {
+        this.currentUrl.set(event.url);
         const isSharedGallery = event.url.includes('/gallery/shared/');
-        this.showNavigation.set(!isSharedGallery);
+        this.navigationVisible.set(!isSharedGallery);
 
         // Don't show shutter animation for shared galleries or admin routes
         if (isSharedGallery || this.isAdminRoute(event.url)) {

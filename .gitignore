@@ -51,3 +51,10 @@ src/environments/environment.local.ts
 functions/lib
 functions/node_modules
 functions/*.local
+
+# Service account keys and credentials - NEVER commit these
+**/serviceAccountKey.json
+**/serviceAccount*.json
+**/*-credentials.json
+**/*.pem
+**/*.p12

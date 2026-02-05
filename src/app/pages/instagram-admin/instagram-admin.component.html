@@ -1,0 +1,821 @@
+<app-admin-subnav></app-admin-subnav>
+<div class="instagram-admin-container">
+
+  @if (canUseInstagram()) {
+  <header class="admin-header">
+    <div class="header-content">
+      <h1>
+        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2">
+          <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+          <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+        </svg>
+        Instagram Integration
+      </h1>
+      <p>Connect your Instagram Business account to post directly from your portfolio</p>
+    </div>
+  </header>
+  }
+
+  <!-- Messages -->
+  @if (errorMessage() || error()) {
+  <div class="message error-message">
+    <span>{{ errorMessage() || error() }}</span>
+    <button (click)="clearMessages()" class="close-btn">&#10005;</button>
+  </div>
+  }
+
+  @if (successMessage()) {
+  <div class="message success-message">
+    <span>{{ successMessage() }}</span>
+    <button (click)="clearMessages()" class="close-btn">&#10005;</button>
+  </div>
+  }
+
+  <!-- Tier Gate -->
+  @if (!canUseInstagram()) {
+  <div class="tier-gate-container">
+    <!-- Hero Section -->
+    <div class="tier-gate-hero">
+      <div class="tier-gate-badge">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+        </svg>
+        Enterprise Feature
+      </div>
+      <div class="tier-gate-icon-large">
+        <svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 24 24" fill="none"
+          stroke="url(#instagram-gradient)" stroke-width="1.5">
+          <defs>
+            <linearGradient id="instagram-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" style="stop-color:#f09433" />
+              <stop offset="25%" style="stop-color:#e6683c" />
+              <stop offset="50%" style="stop-color:#dc2743" />
+              <stop offset="75%" style="stop-color:#cc2366" />
+              <stop offset="100%" style="stop-color:#bc1888" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+          <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+        </svg>
+      </div>
+      <h1>Instagram Integration</h1>
+      <p class="tier-gate-subtitle">Post directly to Instagram from your portfolio. Grow your audience and streamline your workflow.</p>
+    </div>
+
+    <!-- Features Grid -->
+    <div class="tier-gate-features">
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+            <polyline points="16 6 12 2 8 6"></polyline>
+            <line x1="12" y1="2" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <h3>Direct Posting</h3>
+        <p>Publish your best work directly to Instagram without leaving your dashboard.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"></path>
+            <path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"></path>
+          </svg>
+        </div>
+        <h3>Smart Cropping</h3>
+        <p>Crop and adjust images with Instagram-optimized aspect ratios (1:1, 4:5, 1.91:1).</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="4" y1="9" x2="20" y2="9"></line>
+            <line x1="4" y1="15" x2="20" y2="15"></line>
+            <line x1="10" y1="3" x2="8" y2="21"></line>
+            <line x1="16" y1="3" x2="14" y2="21"></line>
+          </svg>
+        </div>
+        <h3>Hashtag Groups</h3>
+        <p>Save and reuse hashtag collections to maximize your reach with one click.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="20" x2="12" y2="10"></line>
+            <line x1="18" y1="20" x2="18" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="16"></line>
+          </svg>
+        </div>
+        <h3>Engagement Tracking</h3>
+        <p>Monitor likes, comments, and performance of your Instagram posts over time.</p>
+      </div>
+    </div>
+
+    <!-- Preview Section -->
+    <div class="tier-gate-preview">
+      <div class="preview-label">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        Preview
+      </div>
+      <div class="preview-mockup">
+        <div class="mockup-header">
+          <div class="mockup-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="mockup-title">Instagram Integration</span>
+        </div>
+        <div class="mockup-content">
+          <div class="mockup-sidebar">
+            <div class="mockup-image-grid">
+              <div class="mockup-img"></div>
+              <div class="mockup-img"></div>
+              <div class="mockup-img"></div>
+              <div class="mockup-img"></div>
+              <div class="mockup-img"></div>
+              <div class="mockup-img"></div>
+            </div>
+          </div>
+          <div class="mockup-editor">
+            <div class="mockup-preview-card">
+              <div class="mockup-ig-header"></div>
+              <div class="mockup-ig-image"></div>
+              <div class="mockup-ig-actions"></div>
+              <div class="mockup-ig-caption"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CTA Section -->
+    <div class="tier-gate-cta">
+      <div class="current-plan">
+        <span>Current plan:</span>
+        <strong>{{ currentTier() | titlecase }}</strong>
+      </div>
+      <button (click)="navigateToBilling()" class="btn-upgrade">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+        </svg>
+        Upgrade to Enterprise
+      </button>
+      <p class="cta-note">Unlock Instagram integration and take your business to the next level</p>
+    </div>
+  </div>
+  } @else {
+  <!-- Connection Card -->
+  <div class="connection-card">
+    @if (isConnected()) {
+    <div class="connected-status">
+      <div class="status-icon connected">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </div>
+      <div class="connection-info">
+        <h3>Connected to Instagram</h3>
+        <p class="username">&#64;{{ connection()?.username }}</p>
+        @if (connection()?.pageName) {
+        <p class="page-name">via {{ connection()?.pageName }}</p>
+        }
+        @if (connection()?.connectedAt) {
+        <p class="connected-date">Connected {{ formatDate(connection()!.connectedAt!) }}</p>
+        }
+      </div>
+      <button (click)="disconnectInstagram()" class="btn-secondary btn-disconnect" [disabled]="loading()">
+        Disconnect
+      </button>
+    </div>
+    } @else {
+    <div class="disconnected-status">
+      <div class="status-icon disconnected">
+        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2">
+          <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+          <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+        </svg>
+      </div>
+      <div class="connection-info">
+        <h3>Connect Your Instagram</h3>
+        <p>Link your Instagram Business or Creator account to post directly from your portfolio.</p>
+        <div class="requirements-list">
+          <p class="requirement-note">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            Requirements:
+          </p>
+          <ul class="requirements">
+            <li>A Facebook Page that you manage</li>
+            <li>Instagram Business or Creator account (not personal)</li>
+            <li>Instagram account linked to your Facebook Page</li>
+          </ul>
+        </div>
+      </div>
+      <button (click)="connectInstagram()" class="btn-primary btn-connect" [disabled]="loading()">
+        @if (loading()) {
+        <span class="spinner-small"></span>
+        Connecting...
+        } @else {
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2">
+          <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+          <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+        </svg>
+        Connect Instagram
+        }
+      </button>
+    </div>
+    }
+  </div>
+
+  @if (isConnected()) {
+  <!-- Recent Posts Section -->
+  <div class="posts-section">
+    <h2>Recent Posts</h2>
+    @if (loadingPosts()) {
+    <!-- Loading skeleton -->
+    <div class="posts-grid">
+      @for (i of [1, 2, 3, 4]; track i) {
+      <div class="post-card skeleton">
+        <div class="post-image-skeleton"></div>
+        <div class="post-info-skeleton">
+          <div class="stats-skeleton">
+            <div class="stat-skeleton"></div>
+            <div class="stat-skeleton"></div>
+          </div>
+          <div class="date-skeleton"></div>
+        </div>
+        <div class="actions-skeleton">
+          <div class="action-btn-skeleton"></div>
+          <div class="action-btn-skeleton"></div>
+        </div>
+      </div>
+      }
+    </div>
+    } @else if (posts().length > 0) {
+    <div class="posts-grid">
+      @for (post of posts(); track post.id) {
+      <div class="post-card" [class.post-deleted]="post.deletedOnInstagram">
+        @if (post.deletedOnInstagram) {
+        <div class="deleted-banner">
+          <div class="deleted-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="15" y1="9" x2="9" y2="15"></line>
+              <line x1="9" y1="9" x2="15" y2="15"></line>
+            </svg>
+          </div>
+          <span>Deleted on Instagram</span>
+        </div>
+        }
+        <img [src]="post.imageUrl" [alt]="post.caption" class="post-image" loading="lazy" decoding="async" width="250"
+          height="250" (error)="handlePostImageError($event, post)" />
+        <div class="post-info">
+          @if (post.deletedOnInstagram) {
+          <div class="deleted-notice">
+            <p class="deleted-text">This post was deleted from Instagram</p>
+            <button (click)="removeDeletedPost(post)" class="btn-remove-deleted">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+              Remove from list
+            </button>
+          </div>
+          } @else {
+          <div class="post-stats">
+            <span class="stat">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <path
+                  d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z">
+                </path>
+              </svg>
+              {{ post.stats?.likes || 0 }}
+            </span>
+            <span class="stat">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              {{ post.stats?.comments || 0 }}
+            </span>
+          </div>
+          <p class="post-date">{{ formatDate(post.postedAt) }}</p>
+          }
+        </div>
+        @if (!post.deletedOnInstagram) {
+        <div class="post-actions">
+          <button (click)="openPostOnInstagram(post)" class="btn-icon" title="View on Instagram">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+          </button>
+          <button (click)="refreshPostStats(post)" class="btn-icon btn-refresh" [class.refreshing]="refreshingPostId() === post.id" [disabled]="refreshingPostId() === post.id" title="Refresh stats">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+        </div>
+        }
+      </div>
+      }
+    </div>
+    } @else {
+    <p class="no-posts">No posts yet. Select an image below to create your first post.</p>
+    }
+  </div>
+
+  <!-- Portfolio Images Grid -->
+  <div class="images-section">
+    <h2>Post to Instagram</h2>
+    <p class="section-description">Select an image from your portfolio to post to Instagram</p>
+
+    @if (portfolioImages().length === 0) {
+    <div class="empty-state">
+      <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1">
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+        <polyline points="21 15 16 10 5 21"></polyline>
+      </svg>
+      <p>No portfolio images found</p>
+      <span>Add images to your portfolio to post them on Instagram</span>
+    </div>
+    } @else {
+    <div class="images-grid">
+      @for (image of portfolioImages(); track image.id) {
+      <div class="image-card" (click)="openPostModal(image)">
+        <img [src]="image.thumbnailUrl || image.url" [alt]="image.filename" loading="lazy" decoding="async" />
+        <div class="image-overlay">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+            <polyline points="16 6 12 2 8 6"></polyline>
+            <line x1="12" y1="2" x2="12" y2="15"></line>
+          </svg>
+          <span>Post to Instagram</span>
+        </div>
+      </div>
+      }
+    </div>
+    }
+  </div>
+  }
+  }
+</div>
+
+<!-- Post Modal -->
+@if (showPostModal() && selectedImage()) {
+<div class="modal-overlay modal-overlay-fullscreen" (click)="closePostModal()">
+  <div class="modal-content modal-fullscreen" (click)="$event.stopPropagation()">
+    <!-- Header with Steps -->
+    <div class="modal-header-fullscreen">
+      <button (click)="closePostModal()" class="close-btn-fullscreen" title="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="step-indicator">
+        <div class="step" [class.active]="currentStep() === 1" [class.completed]="currentStep() > 1">
+          <div class="step-number">
+            @if (currentStep() > 1) {
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="3">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            } @else {
+            1
+            }
+          </div>
+          <span class="step-label">Adjust Image</span>
+        </div>
+        <div class="step-connector" [class.active]="currentStep() > 1"></div>
+        <div class="step" [class.active]="currentStep() === 2">
+          <div class="step-number">2</div>
+          <span class="step-label">Caption & Tags</span>
+        </div>
+      </div>
+
+      <div class="header-spacer"></div>
+    </div>
+
+    <!-- Step Content -->
+    <div class="modal-body-fullscreen">
+      @if (uploading()) {
+      <!-- Upload Animation -->
+      <div class="upload-animation-container">
+        <div class="upload-animation">
+          <!-- Floating image -->
+          <div class="upload-image-wrapper" [class.complete]="uploadComplete()">
+            <img [src]="croppedImageUrl() || selectedImage()?.url" alt="Uploading" class="upload-preview-image" />
+            <div class="upload-image-glow"></div>
+          </div>
+
+          <!-- Particles -->
+          <div class="upload-particles">
+            @for (i of [1,2,3,4,5,6,7,8,9,10,11,12]; track i) {
+            <div class="particle particle-{{i}}"></div>
+            }
+          </div>
+
+          <!-- Instagram logo destination -->
+          <div class="upload-destination" [class.receiving]="uploadProgress() > 50" [class.complete]="uploadComplete()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="ig-logo">
+              <defs>
+                <linearGradient id="ig-upload-gradient" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" style="stop-color:#f09433" />
+                  <stop offset="25%" style="stop-color:#e6683c" />
+                  <stop offset="50%" style="stop-color:#dc2743" />
+                  <stop offset="75%" style="stop-color:#cc2366" />
+                  <stop offset="100%" style="stop-color:#bc1888" />
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5" stroke="url(#ig-upload-gradient)"></rect>
+              <circle cx="12" cy="12" r="4" stroke="url(#ig-upload-gradient)"></circle>
+              <circle cx="17.5" cy="6.5" r="1.5" fill="url(#ig-upload-gradient)" stroke="none"></circle>
+            </svg>
+            <div class="destination-pulse"></div>
+          </div>
+
+          <!-- Success checkmark -->
+          @if (uploadComplete()) {
+          <div class="upload-success-check">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+          }
+        </div>
+
+        <!-- Progress bar -->
+        <div class="upload-progress-section">
+          <div class="upload-progress-bar">
+            <div class="upload-progress-fill" [style.width.%]="uploadProgress()"></div>
+          </div>
+          <div class="upload-status-text">
+            @if (uploadComplete()) {
+            <span class="status-complete">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              Posted successfully!
+            </span>
+            } @else {
+            <span class="status-uploading">Posting to Instagram...</span>
+            <span class="status-percent">{{ uploadProgress() }}%</span>
+            }
+          </div>
+        </div>
+      </div>
+      } @else if (currentStep() === 1) {
+      <!-- Step 1: Adjust Image -->
+      <div class="step-content step-adjust">
+        <div class="adjust-layout">
+          <div class="cropper-container-large">
+            <!-- Loading state -->
+            @if (!cropperReady()) {
+            <div class="cropper-loading">
+              <div class="cropper-loading-spinner"></div>
+              <span>Preparing image...</span>
+            </div>
+            }
+            <div class="cropper-wrapper-large" [class.cropper-ready]="cropperReady()">
+              <img #cropperImage [src]="selectedImage()?.url" alt="Crop preview" class="cropper-image" />
+            </div>
+          </div>
+
+          <div class="adjust-controls">
+            <div class="control-card">
+              <h4>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2">
+                  <path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"></path>
+                  <path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"></path>
+                </svg>
+                Aspect Ratio
+              </h4>
+              <p class="control-description">Choose the crop ratio for your post</p>
+              <div class="aspect-ratio-grid">
+                <button class="aspect-btn-large" [class.active]="cropAspectRatio() === 'square'"
+                  (click)="setCropAspectRatio('square')">
+                  <div class="aspect-icon-large square"></div>
+                  <div class="aspect-label">
+                    <span class="ratio-name">Square</span>
+                    <span class="ratio-value">1:1</span>
+                  </div>
+                </button>
+                <button class="aspect-btn-large" [class.active]="cropAspectRatio() === 'portrait'"
+                  (click)="setCropAspectRatio('portrait')">
+                  <div class="aspect-icon-large portrait"></div>
+                  <div class="aspect-label">
+                    <span class="ratio-name">Portrait</span>
+                    <span class="ratio-value">4:5</span>
+                  </div>
+                </button>
+                <button class="aspect-btn-large" [class.active]="cropAspectRatio() === 'landscape'"
+                  (click)="setCropAspectRatio('landscape')">
+                  <div class="aspect-icon-large landscape"></div>
+                  <div class="aspect-label">
+                    <span class="ratio-name">Landscape</span>
+                    <span class="ratio-value">1.91:1</span>
+                  </div>
+                </button>
+                <button class="aspect-btn-large" [class.active]="cropAspectRatio() === 'free'"
+                  (click)="setCropAspectRatio('free')">
+                  <div class="aspect-icon-large free"></div>
+                  <div class="aspect-label">
+                    <span class="ratio-name">Free</span>
+                    <span class="ratio-value">Custom</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      } @else {
+      <!-- Step 2: Caption & Tags -->
+      <div class="step-content step-caption">
+        <div class="caption-layout">
+          <div class="preview-panel">
+            <!-- Instagram-style Post Preview -->
+            <div class="instagram-preview">
+              <!-- Post Header -->
+              <div class="ig-header">
+                <div class="ig-user">
+                  <div class="ig-avatar">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                  </div>
+                  <span class="ig-username">{{ connection()?.username || 'your_username' }}</span>
+                </div>
+                <svg class="ig-more" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+                  fill="currentColor">
+                  <circle cx="12" cy="12" r="1.5"></circle>
+                  <circle cx="6" cy="12" r="1.5"></circle>
+                  <circle cx="18" cy="12" r="1.5"></circle>
+                </svg>
+              </div>
+
+              <!-- Post Image (Cropped) -->
+              <div class="ig-image-container" [class.portrait]="cropAspectRatio() === 'portrait'"
+                [class.landscape]="cropAspectRatio() === 'landscape'">
+                <img [src]="croppedImageUrl() || selectedImage()?.url" alt="Post preview" class="ig-image" />
+              </div>
+
+              <!-- Post Actions -->
+              <div class="ig-actions">
+                <div class="ig-actions-left">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <path
+                      d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z">
+                    </path>
+                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                  </svg>
+                </div>
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2">
+                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </div>
+
+              <!-- Likes -->
+              <div class="ig-likes">
+                <span class="ig-likes-text">Be the first to like this</span>
+              </div>
+
+              <!-- Caption Preview -->
+              <div class="ig-caption">
+                <span class="ig-caption-username">{{ connection()?.username || 'your_username' }}</span>
+                @if (caption()) {
+                <span class="ig-caption-text">{{ caption() }}</span>
+                } @else {
+                <span class="ig-caption-placeholder">Your caption will appear here...</span>
+                }
+              </div>
+
+              <!-- Timestamp -->
+              <div class="ig-timestamp">Just now</div>
+            </div>
+          </div>
+
+          <div class="caption-panel">
+            <div class="caption-card">
+              <h4>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+                Write Your Caption
+              </h4>
+              <textarea #captionTextarea [ngModel]="caption()" (ngModelChange)="caption.set($event)"
+                placeholder="Write a caption for your Instagram post...&#10;&#10;Add hashtags to help people discover your content."
+                maxlength="2200" class="caption-textarea-large"></textarea>
+              <div class="caption-stats-large">
+                <span class="stat-item">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                  </svg>
+                  {{ charCount() }}/2200
+                </span>
+                <span class="stat-item">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <line x1="4" y1="9" x2="20" y2="9"></line>
+                    <line x1="4" y1="15" x2="20" y2="15"></line>
+                    <line x1="10" y1="3" x2="8" y2="21"></line>
+                    <line x1="16" y1="3" x2="14" y2="21"></line>
+                  </svg>
+                  {{ hashtagCount() }} hashtags
+                </span>
+              </div>
+            </div>
+
+            <div class="hashtags-card">
+              <div class="hashtags-header">
+                <h4>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <line x1="4" y1="9" x2="20" y2="9"></line>
+                    <line x1="4" y1="15" x2="20" y2="15"></line>
+                    <line x1="10" y1="3" x2="8" y2="21"></line>
+                    <line x1="16" y1="3" x2="14" y2="21"></line>
+                  </svg>
+                  Hashtag Groups
+                </h4>
+                <button class="add-btn-pill" (click)="openHashtagModal()">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  New Group
+                </button>
+              </div>
+              <p class="hashtags-description">Click a group to add its hashtags to your caption</p>
+
+              @if (hashtagGroups().length === 0) {
+              <div class="no-groups-card">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="1.5">
+                  <line x1="4" y1="9" x2="20" y2="9"></line>
+                  <line x1="4" y1="15" x2="20" y2="15"></line>
+                  <line x1="10" y1="3" x2="8" y2="21"></line>
+                  <line x1="16" y1="3" x2="14" y2="21"></line>
+                </svg>
+                <p>No hashtag groups yet</p>
+                <span>Create groups to quickly add hashtags to your posts</span>
+              </div>
+              } @else {
+              <div class="hashtag-groups-grid">
+                @for (group of hashtagGroups(); track group.id) {
+                <div class="hashtag-group-card" (click)="insertHashtags(group)">
+                  <div class="group-content">
+                    <span class="group-name">{{ group.name }}</span>
+                    <span class="group-count">{{ group.hashtags.length }} tags</span>
+                  </div>
+                  <div class="group-actions" (click)="$event.stopPropagation()">
+                    <button class="icon-btn-small" (click)="openHashtagModal(group)" title="Edit">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                      </svg>
+                    </button>
+                    <button class="icon-btn-small delete" (click)="deleteHashtagGroup(group)" title="Delete">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                }
+              </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+      }
+    </div>
+
+    <!-- Footer with Navigation -->
+    <div class="modal-footer-fullscreen">
+      @if (currentStep() === 1) {
+      <button (click)="closePostModal()" class="btn-secondary">
+        Cancel
+      </button>
+      <button (click)="goToNextStep()" class="btn-primary btn-next">
+        Next: Add Caption
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+          <polyline points="12 5 19 12 12 19"></polyline>
+        </svg>
+      </button>
+      } @else {
+      <button (click)="goToPreviousStep()" class="btn-secondary btn-back">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        Back
+      </button>
+      <button (click)="createPost()" class="btn-primary btn-post" [disabled]="posting()">
+        @if (posting()) {
+        <span class="spinner-small"></span>
+        Posting...
+        } @else {
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2">
+          <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+          <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+        </svg>
+        Post to Instagram
+        }
+      </button>
+      }
+    </div>
+  </div>
+</div>
+}
+
+<!-- Hashtag Group Modal -->
+@if (showHashtagModal()) {
+<div class="modal-overlay" (click)="closeHashtagModal()">
+  <div class="modal-content modal-small" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>{{ editingHashtagGroup() ? 'Edit' : 'New' }} Hashtag Group</h2>
+      <button (click)="closeHashtagModal()" class="close-btn">&#10005;</button>
+    </div>
+
+    <div class="modal-body modal-body-padded">
+      <div class="form-group">
+        <label for="groupName">Group Name</label>
+        <input type="text" id="groupName" [ngModel]="newGroupName()" (ngModelChange)="newGroupName.set($event)"
+          placeholder="e.g., Photography, Nature, Travel" />
+      </div>
+
+      <div class="form-group">
+        <label for="groupHashtags">Hashtags</label>
+        <textarea id="groupHashtags" [ngModel]="newGroupHashtags()" (ngModelChange)="newGroupHashtags.set($event)"
+          placeholder="Enter hashtags separated by spaces or commas&#10;e.g., #photography #photooftheday #instagood"
+          rows="4"></textarea>
+        <small>Tip: You can enter tags with or without the # symbol</small>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button (click)="closeHashtagModal()" class="btn-secondary">Cancel</button>
+      <button (click)="saveHashtagGroup()" class="btn-primary" [disabled]="!newGroupName() || !newGroupHashtags()">
+        {{ editingHashtagGroup() ? 'Update' : 'Create' }} Group
+      </button>
+    </div>
+  </div>
+</div>
+}

@@ -52,31 +52,27 @@ export class GridBlockComponent {
   getChildStyles(child: GridChildBlock): { [key: string]: string } {
     const styles: { [key: string]: string } = {};
 
-    // Handle column placement
+    // Handle column placement - always use explicit positioning when available
     if (child.gridColumnStart !== undefined && child.gridColumnEnd !== undefined) {
       // Explicit start and end
       styles['grid-column'] = `${child.gridColumnStart} / ${child.gridColumnEnd}`;
-    } else if (child.gridColumnStart !== undefined && child.columnSpan && child.columnSpan > 1) {
-      // Start position with span
-      styles['grid-column'] = `${child.gridColumnStart} / span ${child.columnSpan}`;
     } else if (child.gridColumnStart !== undefined) {
-      // Just start position
-      styles['grid-column-start'] = child.gridColumnStart.toString();
+      // Start position with span (span defaults to 1)
+      const colSpan = child.columnSpan || 1;
+      styles['grid-column'] = `${child.gridColumnStart} / span ${colSpan}`;
     } else if (child.columnSpan && child.columnSpan > 1) {
-      // Just span (auto placement)
+      // Just span (auto placement) - this can cause overlap issues
       styles['grid-column'] = `span ${child.columnSpan}`;
     }
 
-    // Handle row placement
+    // Handle row placement - always use explicit positioning when available
     if (child.gridRowStart !== undefined && child.gridRowEnd !== undefined) {
       // Explicit start and end
       styles['grid-row'] = `${child.gridRowStart} / ${child.gridRowEnd}`;
-    } else if (child.gridRowStart !== undefined && child.rowSpan && child.rowSpan > 1) {
-      // Start position with span
-      styles['grid-row'] = `${child.gridRowStart} / span ${child.rowSpan}`;
     } else if (child.gridRowStart !== undefined) {
-      // Just start position
-      styles['grid-row-start'] = child.gridRowStart.toString();
+      // Start position with span (span defaults to 1)
+      const rowSpan = child.rowSpan || 1;
+      styles['grid-row'] = `${child.gridRowStart} / span ${rowSpan}`;
     } else if (child.rowSpan && child.rowSpan > 1) {
       // Just span (auto placement)
       styles['grid-row'] = `span ${child.rowSpan}`;

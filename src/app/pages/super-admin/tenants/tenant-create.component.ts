@@ -157,9 +157,9 @@ import { firstValueFrom } from 'rxjs';
                   formControlName="subscriptionTier"
                   class="form-control"
                   (change)="onTierChange()">
-                  <option value="basic">Basic - $19/mo</option>
-                  <option value="premium">Premium - $49/mo</option>
-                  <option value="enterprise">Enterprise - $99/mo</option>
+                  <option value="basic">Basic - $9/mo</option>
+                  <option value="premium">Premium - $19/mo</option>
+                  <option value="enterprise">Enterprise - $29/mo</option>
                 </select>
               </div>
             </div>

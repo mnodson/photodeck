@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   query,
@@ -121,6 +122,27 @@ export class SuperAdminTenantService {
         console.error('Error creating default core pages:', pageError);
         // Don't fail the entire tenant creation if page creation fails
         // The pages can be created manually later if needed
+      }
+
+      // Create default theme with site title based on slug
+      try {
+        const siteTitle = this.formatSlugAsTitle(data.slug);
+        const themeRef = doc(this.firestore, 'tenant-themes', docRef.id);
+        await setDoc(themeRef, {
+          tenantId: docRef.id,
+          presetThemeId: 'midnight-purple', // Default theme
+          colors: {},
+          seo: {
+            title: siteTitle,
+            description: ''
+          },
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+        console.log('Default theme created for tenant:', docRef.id, 'with title:', siteTitle);
+      } catch (themeError) {
+        console.error('Error creating default theme:', themeError);
+        // Don't fail tenant creation if theme creation fails
       }
 
       return docRef.id;
@@ -320,5 +342,15 @@ export class SuperAdminTenantService {
     }
 
     return true;
+  }
+
+  /**
+   * Format a slug as a title (e.g., "john-doe-photography" -> "John Doe Photography")
+   */
+  private formatSlugAsTitle(slug: string): string {
+    return slug
+      .split('-')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
   }
 }

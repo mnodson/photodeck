@@ -1,4 +1,4 @@
-import { Component, input, ViewContainerRef, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, input, ViewContainerRef, OnInit, inject, ChangeDetectionStrategy, effect, ComponentRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ContentBlock } from '../../models/page-layout.model';
 
@@ -51,9 +51,30 @@ export class BlockRendererComponent implements OnInit {
   block = input.required<ContentBlock>();
 
   private viewContainerRef = inject(ViewContainerRef);
+  private currentBlockType: string | null = null;
+  private componentRef: ComponentRef<any> | null = null;
+  private initialized = false;
+
+  constructor() {
+    // Use effect to reactively update when block changes
+    effect(() => {
+      const block = this.block();
+      // Only run after initialization
+      if (this.initialized && this.componentRef) {
+        // If block type changed, reload the component
+        if (block.type !== this.currentBlockType) {
+          this.loadBlockComponent();
+        } else {
+          // Otherwise just update the input to trigger re-render in child
+          this.componentRef.setInput('block', block);
+        }
+      }
+    });
+  }
 
   async ngOnInit() {
     await this.loadBlockComponent();
+    this.initialized = true;
   }
 
   getSpacingClasses(): string {
@@ -83,10 +104,11 @@ export class BlockRendererComponent implements OnInit {
 
     // Clear any existing content
     this.viewContainerRef.clear();
+    this.componentRef = null;
 
     // Dynamically import and create the appropriate component
     try {
-      let componentRef;
+      let componentRef: ComponentRef<any> | undefined;
 
       switch (block.type) {
         case 'hero':
@@ -154,9 +176,11 @@ export class BlockRendererComponent implements OnInit {
           return;
       }
 
-      // Pass the block configuration to the component
+      // Pass the block configuration to the component and store reference
       if (componentRef) {
         componentRef.setInput('block', block);
+        this.componentRef = componentRef;
+        this.currentBlockType = block.type;
       }
     } catch (error) {
       console.error(`Error loading block component for type ${block.type}:`, error);

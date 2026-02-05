@@ -55,9 +55,20 @@ service cloud.firestore {
       allow read, update, delete: if isAuthenticated();
     }
 
+    // Platform Inquiries Collection
+    // - Anyone can create (for public landing page contact form)
+    // - Authenticated super admins can read/update/delete
+    match /platform-inquiries/{inquiryId} {
+      // Allow anyone to create new inquiries (for landing page contact form)
+      allow create: if true;
+
+      // Authenticated users (super admins) can read/update/delete
+      allow read, update, delete: if isAuthenticated();
+    }
+
     // Personal Galleries Collection
     // - Authenticated users have full access (tenant scoping enforced in app logic)
-    // - Anonymous users can read shared galleries with valid share tokens
+    // - Anonymous users can read and update selections on shared galleries with valid share tokens
     match /personal-galleries/{galleryId} {
       // Authenticated users have full access
       // Note: Tenant isolation is enforced in the application layer via queries
@@ -68,6 +79,24 @@ service cloud.firestore {
                  && resource.data.shareToken != ''
                  && resource.data.isActive == true
                  && resource.data.expiresAt > request.time;
+
+      // Anonymous users can update clientSelections, accessCount, and lastAccessedAt
+      // on galleries they have access to (valid share token, active, not expired)
+      allow update: if resource.data.shareToken != null
+                    && resource.data.shareToken != ''
+                    && resource.data.isActive == true
+                    && resource.data.expiresAt > request.time
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly(['clientSelections', 'accessCount', 'lastAccessedAt']);
+    }
+
+    // Gallery Share Tokens Collection (Public Lookup)
+    // - Maps share tokens to gallery IDs for anonymous access
+    // - Anyone can read (enables anonymous gallery access via share token)
+    // - Only authenticated users can write (created/deleted with galleries)
+    match /gallery-share-tokens/{shareToken} {
+      allow read: if true;
+      allow write: if isAuthenticated();
     }
 
     // Portfolio Images Collection
@@ -126,6 +155,87 @@ service cloud.firestore {
       // Authenticated users (admins) have full access
       // Note: Tenant isolation is enforced in the application layer via queries
       allow read, write: if isAuthenticated();
+    }
+
+    // Hashtag Groups Collection (Instagram Integration)
+    // - Authenticated users (admins) have full access (tenant scoping enforced in app logic)
+    // - Used for organizing hashtags for Instagram posts
+    match /hashtag-groups/{groupId} {
+      // Authenticated users (admins) have full access
+      // Note: Tenant isolation is enforced in the application layer via queries
+      allow read, write: if isAuthenticated();
+    }
+
+    // ============================================================================
+    // Support Tickets Collection
+    // ============================================================================
+
+    // Support Tickets Collection
+    // - Authenticated users can read/write their own tenant's tickets
+    // - Super admins can read/write all tickets (enforced via app logic for now)
+    match /support-tickets/{ticketId} {
+      // Authenticated users can read tickets
+      // Note: Super admin access to all tickets and tenant scoping enforced in app logic
+      allow read: if isAuthenticated();
+
+      // Authenticated users can create tickets
+      allow create: if isAuthenticated()
+                    && request.resource.data.tenantId is string
+                    && request.resource.data.userId == request.auth.uid;
+
+      // Authenticated users can update tickets
+      // Note: Permission checks (own ticket or super admin) enforced in app logic
+      allow update: if isAuthenticated();
+
+      // Only allow delete for super admins (enforced in app logic)
+      allow delete: if isAuthenticated();
+    }
+
+    // ============================================================================
+    // API Tokens Collection (Lightroom Integration)
+    // ============================================================================
+
+    // API Tokens Collection
+    // - Authenticated users can read/write their own tenant's tokens
+    // - Used for Lightroom plugin authentication
+    match /api-tokens/{tokenId} {
+      // Authenticated users can read tokens
+      // Note: Tenant access control enforced in Cloud Functions
+      allow read: if isAuthenticated();
+
+      // Write access is handled by Cloud Functions (Admin SDK)
+      // Direct client writes are prevented for security
+      allow write: if false;
+    }
+
+    // ============================================================================
+    // Analytics Events Collection
+    // ============================================================================
+
+    // Analytics Events Collection
+    // - Anyone can create (for tracking anonymous gallery views and engagement)
+    // - Authenticated users can read (for dashboard analytics)
+    match /analytics-events/{eventId} {
+      // Anyone can create analytics events (needed for tracking gallery views and engagement)
+      allow create: if request.resource.data.type in [
+                         'gallery_view',
+                         'gallery_access',
+                         'gallery_scroll',
+                         'lightbox_open',
+                         'image_view',
+                         'inquiry_submit',
+                         'promotion_view',
+                         'promotion_click'
+                       ]
+                    && request.resource.data.tenantId is string
+                    && request.resource.data.timestamp != null;
+
+      // Authenticated users can read events (for dashboard)
+      // Note: Tenant isolation enforced in the application layer via queries
+      allow read: if isAuthenticated();
+
+      // No updates or deletes allowed
+      allow update, delete: if false;
     }
 
     // ============================================================================

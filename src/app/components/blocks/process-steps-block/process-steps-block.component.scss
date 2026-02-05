@@ -6,7 +6,7 @@
     text-align: center;
     font-size: 2.5rem;
     font-weight: 200;
-    color: #e6d7ff;
+    color: var(--page-heading-color, #e6d7ff);
     margin-bottom: 3rem;
   }
 
@@ -31,7 +31,7 @@
     height: 3rem;
     border-radius: 50%;
     background-color: var(--primary-color, #c084fc);
-    color: #0f0a19;
+    color: var(--page-bg-color, #0f0a19);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -47,7 +47,7 @@
       font-size: 1.25rem;
       font-weight: 300;
       margin: 0 0 0.75rem 0;
-      color: #e6d7ff;
+      color: var(--page-heading-color, #e6d7ff);
     }
 
     p {

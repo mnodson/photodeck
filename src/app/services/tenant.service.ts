@@ -12,6 +12,7 @@ import {
 } from '@angular/fire/firestore';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Tenant } from '../models/tenant.model';
+import { environment } from '../../environments/environment';
 
 /**
  * Service for managing tenant resolution and context
@@ -72,33 +73,24 @@ export class TenantService {
         }
       }
 
-      // Strategy 3: Try query parameter (?tenant=slug) for development
-      const params = new URLSearchParams(window.location.search);
-      const tenantParam = params.get('tenant');
-      if (tenantParam) {
-        const tenant = await this.getTenantBySlug(tenantParam);
-        if (tenant) {
-          return this.setTenant(tenant);
-        }
-      }
-
-      // Strategy 4: Try localStorage cache
+      // Strategy 3: Try localStorage cache (set after login)
       const cachedTenantId = localStorage.getItem('tenantId');
       if (cachedTenantId) {
         const tenant = await this.getTenantById(cachedTenantId);
         if (tenant) {
           return this.setTenant(tenant);
         }
+        // Invalid cached tenant - clear it
+        localStorage.removeItem('tenantId');
       }
 
-      // Strategy 5: Development fallback - use default legacy tenant
-      // This allows the app to work during development without full tenant setup
+      // Strategy 4: No tenant for anonymous users on localhost
+      // They'll see the platform landing page and get a tenant after login
       if (hostname.includes('localhost') || hostname.includes('127.0.0.1')) {
-        console.warn('[TenantService] Using development fallback - loading default tenant');
-        const defaultTenant = await this.getTenantById('recreate-studio-legacy');
-        if (defaultTenant) {
-          return this.setTenant(defaultTenant);
-        }
+        console.log('[TenantService] Anonymous user on localhost - no tenant until login');
+        this.loading.set(false);
+        // Return a minimal platform context (not a real tenant)
+        return this.setPlatformContext();
       }
 
       // No tenant found - throw error
@@ -189,6 +181,28 @@ export class TenantService {
   }
 
   /**
+   * Public method to get tenant subscription tier by ID
+   * Used by shared gallery to determine branding display
+   * @param id Tenant Firestore document ID
+   * @returns Subscription tier or null if not found
+   */
+  async getSubscriptionTier(id: string): Promise<'basic' | 'premium' | 'enterprise' | null> {
+    try {
+      const docRef = doc(this.firestore, 'tenants', id);
+      const docSnap = await getDoc(docRef);
+
+      if (!docSnap.exists()) {
+        return null;
+      }
+
+      return docSnap.data()['subscriptionTier'] || 'basic';
+    } catch (error) {
+      console.error('Error getting tenant subscription tier:', error);
+      return null;
+    }
+  }
+
+  /**
    * Extract subdomain from hostname
    * Examples:
    * - tenant.yoursaas.com → 'tenant'
@@ -233,15 +247,36 @@ export class TenantService {
     this.currentTenant.set(tenant);
     localStorage.setItem('tenantId', tenant.id);
     this.loading.set(false);
-
-    console.log('[TenantService] Tenant resolved:', {
-      id: tenant.id,
-      slug: tenant.slug,
-      businessName: tenant.businessName,
-      domain: tenant.domain
-    });
-
     return tenant;
+  }
+
+  /**
+   * Set platform context for anonymous users (no real tenant)
+   * Used on localhost before login - shows platform landing page
+   */
+  private setPlatformContext(): Tenant {
+    const platformTenant: Tenant = {
+      id: 'platform',
+      slug: 'platform',
+      businessName: 'PhotoDeck',
+      domain: 'photodeck.us',
+      ownerEmail: 'platform@photodeck.us',
+      ownerName: 'PhotoDeck Platform',
+      contactEmail: 'support@photodeck.us',
+      status: 'active',
+      subscriptionTier: 'enterprise',
+      isPlatformTenant: true,
+      adminEmails: [],
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    this.currentTenant.set(platformTenant);
+    // Don't cache in localStorage - this is just for anonymous viewing
+    this.loading.set(false);
+
+    console.log('[TenantService] Platform context set for anonymous user');
+    return platformTenant;
   }
 
   /**
@@ -288,11 +323,48 @@ export class TenantService {
         billingInterval: data.stripe.billingInterval,
         paymentMethodLast4: data.stripe.paymentMethodLast4,
         paymentMethodBrand: data.stripe.paymentMethodBrand,
+        discount: data.stripe.discount ? {
+          id: data.stripe.discount.id,
+          couponId: data.stripe.discount.couponId,
+          couponName: data.stripe.discount.couponName,
+          promotionCode: data.stripe.discount.promotionCode,
+          percentOff: data.stripe.discount.percentOff,
+          amountOff: data.stripe.discount.amountOff,
+          currency: data.stripe.discount.currency,
+          duration: data.stripe.discount.duration,
+          durationInMonths: data.stripe.discount.durationInMonths,
+          start: data.stripe.discount.start instanceof Timestamp
+            ? data.stripe.discount.start.toDate()
+            : data.stripe.discount.start,
+          end: data.stripe.discount.end instanceof Timestamp
+            ? data.stripe.discount.end.toDate()
+            : data.stripe.discount.end,
+        } : undefined,
       } : undefined,
       paymentStatus: data.paymentStatus,
       gracePeriodEndsAt: data.gracePeriodEndsAt instanceof Timestamp
         ? data.gracePeriodEndsAt.toDate()
         : data.gracePeriodEndsAt,
+      // Usage tracking data
+      usage: data.usage ? {
+        storageUsedBytes: data.usage.storageUsedBytes || 0,
+        galleriesCount: data.usage.galleriesCount || 0,
+        pagesCount: data.usage.pagesCount || 0,
+        lastUpdatedAt: data.usage.lastUpdatedAt instanceof Timestamp
+          ? data.usage.lastUpdatedAt.toDate()
+          : data.usage.lastUpdatedAt,
+        lastReconciledAt: data.usage.lastReconciledAt instanceof Timestamp
+          ? data.usage.lastReconciledAt.toDate()
+          : data.usage.lastReconciledAt,
+      } : undefined,
+      // Gallery categories
+      galleryCategories: data.galleryCategories?.map((cat: any) => ({
+        id: cat.id,
+        name: cat.name,
+        order: cat.order ?? 0,
+        isDefault: cat.isDefault ?? false,
+        isActive: cat.isActive ?? true,
+      })) || undefined,
     };
   }
 
@@ -317,14 +389,19 @@ export class TenantService {
         return null;
       }
 
-      const tenant = this.convertTenant(docSnap.id, docSnap.data());
+      const rawData = docSnap.data();
+      console.log('[TenantService] Raw Firestore data stripe:', rawData['stripe']);
+
+      const tenant = this.convertTenant(docSnap.id, rawData);
       this.currentTenant.set(tenant);
       this.loading.set(false);
 
       console.log('[TenantService] Tenant refreshed:', {
         id: tenant.id,
         subscriptionStatus: tenant.stripe?.subscriptionStatus,
-        status: tenant.status
+        status: tenant.status,
+        hasDiscount: !!tenant.stripe?.discount,
+        discount: tenant.stripe?.discount,
       });
 
       return tenant;
@@ -342,6 +419,39 @@ export class TenantService {
     this.currentTenant.set(null);
     localStorage.removeItem('tenantId');
     this.loading.set(false);
+  }
+
+  /**
+   * Load and set tenant by ID (used by auth service after login)
+   * Properly converts all fields including usage and gallery categories
+   */
+  async loadAndSetTenantById(tenantId: string): Promise<Tenant | null> {
+    this.loading.set(true);
+
+    try {
+      const docRef = doc(this.firestore, 'tenants', tenantId);
+      const docSnap = await getDoc(docRef);
+
+      if (!docSnap.exists()) {
+        this.loading.set(false);
+        return null;
+      }
+
+      const tenant = this.convertTenant(docSnap.id, docSnap.data());
+
+      // Verify tenant is still active
+      if (tenant.status !== 'active' && tenant.status !== 'trial') {
+        console.warn('[TenantService] Tenant status is:', tenant.status, '- access denied');
+        this.loading.set(false);
+        return null;
+      }
+
+      return this.setTenant(tenant);
+    } catch (error) {
+      console.error('[TenantService] loadAndSetTenantById error:', error);
+      this.loading.set(false);
+      return null;
+    }
   }
 
   /**

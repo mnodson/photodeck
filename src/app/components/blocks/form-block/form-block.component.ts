@@ -133,13 +133,13 @@ import { ContentBlock, FormBlockConfig, FormField } from '../../../models/page-l
     .form-title {
       font-size: 2rem;
       font-weight: 600;
-      color: var(--light-purple);
+      color: var(--page-heading-color, var(--light-purple));
       margin: 0 0 1rem 0;
       text-align: center;
     }
 
     .form-description {
-      color: var(--text-muted);
+      color: var(--page-text-color, var(--text-muted));
       font-size: 1rem;
       line-height: 1.6;
       margin: 0 0 2rem 0;
@@ -159,12 +159,12 @@ import { ContentBlock, FormBlockConfig, FormField } from '../../../models/page-l
     }
 
     .field-label {
-      color: var(--light-purple);
+      color: var(--page-heading-color, var(--light-purple));
       font-size: 0.95rem;
       font-weight: 500;
 
       .required {
-        color: #ef4444;
+        color: var(--error-color, #ef4444);
         margin-left: 0.25rem;
       }
     }
@@ -172,28 +172,28 @@ import { ContentBlock, FormBlockConfig, FormField } from '../../../models/page-l
     .field-input {
       width: 100%;
       padding: 0.875rem;
-      background: rgba(15, 10, 25, 0.6);
-      border: 1px solid rgba(192, 132, 252, 0.3);
-      border-radius: 8px;
-      color: var(--light-purple);
+      background: color-mix(in srgb, var(--page-bg-color, #0f0a19) 60%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
+      border-radius: var(--page-border-radius, 8px);
+      color: var(--page-heading-color, var(--light-purple));
       font-size: 1rem;
       font-family: inherit;
       transition: all 0.3s;
 
       &:focus {
         outline: none;
-        border-color: var(--primary-purple);
-        background: rgba(15, 10, 25, 0.8);
-        box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.1);
+        border-color: var(--primary-color, var(--primary-purple));
+        background: color-mix(in srgb, var(--page-bg-color, #0f0a19) 80%, transparent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color, #c084fc) 10%, transparent);
       }
 
       &::placeholder {
-        color: var(--text-muted);
+        color: var(--page-text-color, var(--text-muted));
         opacity: 0.6;
       }
 
       &:invalid {
-        border-color: rgba(239, 68, 68, 0.4);
+        border-color: color-mix(in srgb, var(--error-color, #ef4444) 40%, transparent);
       }
     }
 
@@ -220,7 +220,7 @@ import { ContentBlock, FormBlockConfig, FormField } from '../../../models/page-l
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      color: var(--light-purple);
+      color: var(--page-heading-color, var(--light-purple));
       font-size: 0.95rem;
       cursor: pointer;
 
@@ -234,9 +234,9 @@ import { ContentBlock, FormBlockConfig, FormField } from '../../../models/page-l
 
     .submit-button {
       padding: 1rem 2rem;
-      background: var(--gradient-primary);
+      background: linear-gradient(135deg, var(--primary-color, #c084fc), var(--accent-color, #8b5cf6));
       border: none;
-      border-radius: 8px;
+      border-radius: var(--page-border-radius, 8px);
       color: white;
       font-size: 1rem;
       font-weight: 600;
@@ -249,7 +249,7 @@ import { ContentBlock, FormBlockConfig, FormField } from '../../../models/page-l
 
       &:hover:not(:disabled) {
         transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(192, 132, 252, 0.4);
+        box-shadow: 0 6px 20px color-mix(in srgb, var(--primary-color, #c084fc) 40%, transparent);
       }
 
       &:disabled {
@@ -270,21 +270,21 @@ import { ContentBlock, FormBlockConfig, FormField } from '../../../models/page-l
 
     .form-message {
       padding: 1.5rem;
-      border-radius: 8px;
+      border-radius: var(--page-border-radius, 8px);
       text-align: center;
       font-size: 1rem;
       font-weight: 500;
 
       &.success {
-        background: rgba(16, 185, 129, 0.1);
-        border: 1px solid rgba(16, 185, 129, 0.3);
-        color: #10b981;
+        background: color-mix(in srgb, var(--success-color, #10b981) 10%, transparent);
+        border: 1px solid color-mix(in srgb, var(--success-color, #10b981) 30%, transparent);
+        color: var(--success-color, #10b981);
       }
 
       &.error {
-        background: rgba(239, 68, 68, 0.1);
-        border: 1px solid rgba(239, 68, 68, 0.3);
-        color: #ef4444;
+        background: color-mix(in srgb, var(--error-color, #ef4444) 10%, transparent);
+        border: 1px solid color-mix(in srgb, var(--error-color, #ef4444) 30%, transparent);
+        color: var(--error-color, #ef4444);
       }
     }
 

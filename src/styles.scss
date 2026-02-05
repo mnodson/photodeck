@@ -2,6 +2,7 @@
 
 // Color Variables
 :root {
+  // Legacy color variables (for backwards compatibility)
   --primary-purple: #c084fc;
   --secondary-purple: #8b5cf6;
   --light-purple: #e6d7ff;
@@ -13,6 +14,42 @@
   --text-muted: #b8a9d1;
   --gradient-primary: linear-gradient(135deg, #c084fc, #8b5cf6);
   --gradient-text: linear-gradient(135deg, #e6d7ff, #c084fc);
+
+  // Theme CSS Variables (used by page blocks)
+  // These are overridden by page-specific theme settings when available
+  --primary-color: #c084fc;
+  --secondary-color: #a855f7;
+  --accent-color: #8b5cf6;
+  --page-bg-color: #0f0a19;
+  --page-text-color: #b8a9d1;
+  --page-heading-color: #e6d7ff;
+  --page-font-family: system-ui, -apple-system, sans-serif;
+  --page-heading-font-family: inherit;
+  --page-font-size: 16px;
+  --section-spacing: 5rem;
+  --page-border-radius: 8px;
+
+  // Semantic colors for UI states
+  --error-color: #ef4444;
+  --success-color: #10b981;
+  --warning-color: #f59e0b;
+  --info-color: #3b82f6;
+
+  // Surface colors (derived from page-bg-color for theming)
+  --surface-color: var(--dark-surface, #1e1428);
+  --surface-alt-color: var(--dark-surface-alt, #2a1f3d);
+
+  // Discount/promotion badge color
+  --discount-color: #ff4757;
+
+  // Bridge legacy variables to page-level variables
+  // These ensure blocks can use either naming convention
+  --primary-color: var(--primary-purple, #c084fc);
+  --secondary-color: var(--secondary-purple, #a855f7);
+  --accent-color: var(--secondary-purple, #8b5cf6);
+  --page-bg-color: var(--dark-bg, #0f0a19);
+  --page-text-color: var(--text-muted, #b8a9d1);
+  --page-heading-color: var(--text-light, #e6d7ff);
 }
 
 // Reset and Base Styles
@@ -121,7 +158,7 @@ a {
   color: white;
 
   &:hover {
-    box-shadow: 0 8px 25px rgba(192, 132, 252, 0.3);
+    box-shadow: 0 8px 25px color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
   }
 
   &:active {
@@ -276,4 +313,70 @@ a {
 .super-admin-container {
   padding-top: 6rem !important; // Account for fixed nav (approx 80px nav height + 2rem spacing)
   min-height: 100vh;
+}
+
+// Admin Page Theme Isolation
+// Reset all theme variables to defaults on admin pages to prevent tenant theme bleed
+body.admin-page {
+  // Reset CSS variables to defaults on body
+  --primary-purple: #c084fc;
+  --secondary-purple: #8b5cf6;
+  --light-purple: #e6d7ff;
+  --muted-purple: #b8a9d1;
+  --dark-bg: #0f0a19;
+  --dark-surface: #1e1428;
+  --dark-surface-alt: #2a1f3d;
+  --text-light: #e6d7ff;
+  --text-muted: #b8a9d1;
+  --gradient-primary: linear-gradient(135deg, #c084fc, #8b5cf6);
+  --gradient-text: linear-gradient(135deg, #e6d7ff, #c084fc);
+
+  // Navigation colors (defaults)
+  --nav-bg: rgba(15, 10, 25, 0.95);
+  --nav-link: #e6d7ff;
+  --nav-link-hover: #c084fc;
+  --nav-link-active: #c084fc;
+
+  // Button colors (defaults)
+  --btn-primary-bg: linear-gradient(135deg, #c084fc, #8b5cf6);
+  --btn-primary-text: #ffffff;
+
+  // Font (defaults)
+  --font-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  --font-decorative: 'Cormorant SC', serif;
+
+  // Override body background with default values
+  background: radial-gradient(ellipse at top, #2a1f3d 0%, #0f0a19 70%) !important;
+  background-attachment: fixed !important;
+
+  // Scrollbar styling for admin pages
+  &::-webkit-scrollbar-thumb {
+    background: #c084fc !important;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: #8b5cf6 !important;
+  }
+}
+
+// Route container admin page class for nested elements
+.admin-page {
+  // Reset CSS variables for nested elements
+  --primary-purple: #c084fc;
+  --secondary-purple: #8b5cf6;
+  --light-purple: #e6d7ff;
+  --muted-purple: #b8a9d1;
+  --dark-bg: #0f0a19;
+  --dark-surface: #1e1428;
+  --dark-surface-alt: #2a1f3d;
+  --text-light: #e6d7ff;
+  --text-muted: #b8a9d1;
+  --gradient-primary: linear-gradient(135deg, #c084fc, #8b5cf6);
+  --gradient-text: linear-gradient(135deg, #e6d7ff, #c084fc);
+  --nav-bg: rgba(15, 10, 25, 0.95);
+  --nav-link: #e6d7ff;
+  --nav-link-hover: #c084fc;
+  --nav-link-active: #c084fc;
+  --btn-primary-bg: linear-gradient(135deg, #c084fc, #8b5cf6);
+  --btn-primary-text: #ffffff;
 }

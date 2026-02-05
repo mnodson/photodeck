@@ -1,4 +1,135 @@
 <div class="platform-landing">
+  <!-- Navigation Header -->
+  <header class="nav-header">
+    <div class="nav-container">
+      <a href="/" class="brand">
+        <svg class="brand-icon" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Back card -->
+          <rect x="0" y="8" width="28" height="20" rx="2" fill="rgba(99, 102, 241, 0.25)" stroke="rgba(129, 140, 248, 0.4)" stroke-width="1.5"/>
+          <!-- Middle card -->
+          <rect x="6" y="4" width="28" height="20" rx="2" fill="rgba(99, 102, 241, 0.45)" stroke="rgba(129, 140, 248, 0.6)" stroke-width="1.5"/>
+          <!-- Top card (main photo) -->
+          <rect x="12" y="0" width="28" height="20" rx="2" fill="rgba(79, 70, 229, 0.8)" stroke="#818cf8" stroke-width="1.5"/>
+          <!-- Photo content: landscape scene -->
+          <rect x="14" y="2" width="24" height="16" rx="1" fill="rgba(15, 23, 42, 0.6)"/>
+          <!-- Mountain silhouette -->
+          <path d="M14 16 L22 8 L28 12 L34 6 L38 10 L38 18 L14 18 Z" fill="rgba(129, 140, 248, 0.5)"/>
+          <!-- Sun -->
+          <circle cx="33" cy="6" r="2.5" fill="#e0e7ff"/>
+          <circle cx="33" cy="6" r="3.5" fill="none" stroke="rgba(199, 210, 254, 0.5)" stroke-width="1"/>
+        </svg>
+        <span class="brand-name">PhotoDeck</span>
+      </a>
+      <nav class="nav-links">
+        <a (click)="scrollToSection('features')">Features</a>
+        <a (click)="scrollToSection('pricing')">Pricing</a>
+        <a (click)="scrollToSection('testimonials')">Testimonials</a>
+        <a (click)="scrollToSection('faq')">FAQ</a>
+        <a routerLink="/signup" class="nav-cta">Get Started</a>
+      </nav>
+      <div class="nav-actions">
+        @if (!authService.isAuthenticated()) {
+          <a routerLink="/login" class="login-btn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+              <polyline points="10 17 15 12 10 7"></polyline>
+              <line x1="15" y1="12" x2="3" y2="12"></line>
+            </svg>
+            <span>Login</span>
+          </a>
+        } @else {
+          @if (authService.isSuperAdmin()) {
+            <a routerLink="/super-admin" class="admin-btn" title="Super Admin">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                <path d="M2 17l10 5 10-5"></path>
+                <path d="M2 12l10 5 10-5"></path>
+              </svg>
+              <span>Super Admin</span>
+            </a>
+          }
+          <div class="user-menu" [class.active]="userMenuOpen()" (click)="toggleUserMenu()">
+            <div class="user-avatar">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+            </div>
+            @if (userMenuOpen()) {
+              <div class="user-dropdown" (click)="$event.stopPropagation()">
+                <div class="dropdown-header">
+                  <div class="user-email">{{ authService.currentUser()?.email }}</div>
+                  <div class="user-role">{{ getUserRoleLabel() }}</div>
+                </div>
+                <div class="dropdown-divider"></div>
+                <button class="dropdown-item sign-out" (click)="signOut()">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                  </svg>
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </header>
+
+  <!-- Animated Background Effects -->
+  <div class="background-effects">
+    <!-- Gradient Orbs -->
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <!-- Floating Particles -->
+    <div class="particles">
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+    </div>
+
+    <!-- Twinkling Stars -->
+    <div class="stars">
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+    </div>
+  </div>
+
   <!-- Hero Section -->
   <section class="hero">
     <div class="hero-content">
@@ -10,7 +141,7 @@
         Create stunning client galleries, build your portfolio, and grow your photography business — all in one platform.
       </p>
       <div class="hero-cta">
-        <button class="btn-primary" (click)="scrollToContact()">Get Started</button>
+        <a routerLink="/signup" class="btn-primary">Get Started</a>
         <button class="btn-secondary" (click)="scrollToPricing()">View Pricing</button>
       </div>
       <div class="hero-stats">
@@ -52,26 +183,206 @@
   </section>
 
   <!-- Features Section -->
-  <section class="features" id="features">
+  <section class="features-showcase parallax-section" id="features">
     <div class="section-header">
-      <h2>Everything You Need to Succeed</h2>
-      <p>Powerful tools designed specifically for professional photographers</p>
+      <span class="section-label">Platform Features</span>
+      <h2>Built for Professional Photographers</h2>
+      <p>Everything you need to deliver exceptional client experiences and grow your business</p>
     </div>
-    <div class="features-grid">
-      @for (feature of features; track feature.title) {
-        <div class="feature-card">
-          <div class="feature-icon">
-            <span class="material-icons">{{ feature.icon }}</span>
+
+    <div class="features-list">
+      @for (feature of features; track feature.title; let i = $index; let odd = $odd) {
+        <div class="feature-row parallax-section" [class.reverse]="odd">
+          <div class="feature-content">
+            <div class="feature-badge">
+              <span class="material-icons">{{ feature.icon }}</span>
+            </div>
+            <span class="feature-subtitle">{{ feature.subtitle }}</span>
+            <h3 class="feature-title">{{ feature.title }}</h3>
+            <p class="feature-description">{{ feature.description }}</p>
+            <ul class="feature-highlights">
+              @for (highlight of feature.highlights; track highlight) {
+                <li>
+                  <span class="material-icons">check_circle</span>
+                  {{ highlight }}
+                </li>
+              }
+            </ul>
           </div>
-          <h3>{{ feature.title }}</h3>
-          <p>{{ feature.description }}</p>
+          <div class="feature-visual">
+            <div class="visual-container" [attr.data-visual]="feature.visual">
+              <!-- Gallery Visual -->
+              @if (feature.visual === 'gallery') {
+                <div class="mockup-window">
+                  <div class="mockup-header">
+                    <div class="mockup-dots">
+                      <span></span><span></span><span></span>
+                    </div>
+                    <div class="mockup-url">client-gallery.photodeck.us</div>
+                  </div>
+                  <div class="mockup-body gallery-mockup">
+                    <div class="gallery-grid">
+                      <div class="gallery-item large"></div>
+                      <div class="gallery-item"></div>
+                      <div class="gallery-item"></div>
+                      <div class="gallery-item"></div>
+                      <div class="gallery-item"></div>
+                    </div>
+                    <div class="gallery-actions">
+                      <span class="action-btn"><span class="material-icons">favorite</span></span>
+                      <span class="action-btn"><span class="material-icons">download</span></span>
+                      <span class="action-btn"><span class="material-icons">share</span></span>
+                    </div>
+                  </div>
+                </div>
+              }
+              <!-- Theme Visual -->
+              @if (feature.visual === 'theme') {
+                <div class="mockup-window">
+                  <div class="mockup-header">
+                    <div class="mockup-dots">
+                      <span></span><span></span><span></span>
+                    </div>
+                    <div class="mockup-url">Theme Customizer</div>
+                  </div>
+                  <div class="mockup-body theme-mockup">
+                    <div class="theme-sidebar">
+                      <div class="color-picker">
+                        <div class="color-swatch active"></div>
+                        <div class="color-swatch alt1"></div>
+                        <div class="color-swatch alt2"></div>
+                        <div class="color-swatch alt3"></div>
+                      </div>
+                      <div class="font-selector"></div>
+                      <div class="font-selector"></div>
+                    </div>
+                    <div class="theme-preview">
+                      <div class="preview-header"></div>
+                      <div class="preview-content"></div>
+                    </div>
+                  </div>
+                </div>
+              }
+              <!-- Domain Visual -->
+              @if (feature.visual === 'domain') {
+                <div class="domain-visual">
+                  <div class="domain-card">
+                    <div class="domain-icon">
+                      <span class="material-icons">lock</span>
+                    </div>
+                    <div class="domain-url">
+                      <span class="https">https://</span>
+                      <span class="domain-name">yourname.com</span>
+                    </div>
+                    <div class="ssl-badge">
+                      <span class="material-icons">verified</span>
+                      SSL Secured
+                    </div>
+                  </div>
+                  <div class="dns-records">
+                    <div class="record"><span>A</span> @ → 192.168.1.1</div>
+                    <div class="record"><span>CNAME</span> www → photodeck.us</div>
+                  </div>
+                </div>
+              }
+              <!-- Analytics Visual -->
+              @if (feature.visual === 'analytics') {
+                <div class="mockup-window">
+                  <div class="mockup-header">
+                    <div class="mockup-dots">
+                      <span></span><span></span><span></span>
+                    </div>
+                    <div class="mockup-url">Analytics Dashboard</div>
+                  </div>
+                  <div class="mockup-body analytics-mockup">
+                    <div class="stat-cards">
+                      <div class="stat-card">
+                        <span class="stat-value">2,847</span>
+                        <span class="stat-label">Views</span>
+                      </div>
+                      <div class="stat-card">
+                        <span class="stat-value">156</span>
+                        <span class="stat-label">Downloads</span>
+                      </div>
+                    </div>
+                    <div class="chart-area">
+                      <svg viewBox="0 0 200 80" class="line-chart">
+                        <polyline points="0,60 30,45 60,50 90,30 120,35 150,20 180,25 200,10" fill="none" stroke="currentColor" stroke-width="2"/>
+                        <polyline points="0,60 30,45 60,50 90,30 120,35 150,20 180,25 200,10 200,80 0,80" fill="currentColor" opacity="0.1"/>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              }
+              <!-- Marketing Visual -->
+              @if (feature.visual === 'marketing') {
+                <div class="marketing-visual">
+                  <div class="promo-card">
+                    <div class="promo-badge">PROMO CODE</div>
+                    <div class="promo-code">SUMMER25</div>
+                    <div class="promo-discount">25% OFF</div>
+                    <div class="promo-meta">Valid until Aug 31</div>
+                  </div>
+                  <div class="promo-stats">
+                    <div class="promo-stat">
+                      <span class="value">48</span>
+                      <span class="label">Times Used</span>
+                    </div>
+                    <div class="promo-stat">
+                      <span class="value">$1,240</span>
+                      <span class="label">Revenue</span>
+                    </div>
+                  </div>
+                </div>
+              }
+              <!-- Builder Visual -->
+              @if (feature.visual === 'builder') {
+                <div class="mockup-window">
+                  <div class="mockup-header">
+                    <div class="mockup-dots">
+                      <span></span><span></span><span></span>
+                    </div>
+                    <div class="mockup-url">Page Builder</div>
+                  </div>
+                  <div class="mockup-body builder-mockup">
+                    <div class="builder-sidebar">
+                      <div class="block-item"></div>
+                      <div class="block-item"></div>
+                      <div class="block-item"></div>
+                    </div>
+                    <div class="builder-canvas">
+                      <div class="canvas-section hero-block"></div>
+                      <div class="canvas-section content-block"></div>
+                      <div class="canvas-section gallery-block">
+                        <div class="mini-grid">
+                          <span></span><span></span><span></span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
         </div>
       }
     </div>
   </section>
 
   <!-- Pricing Section -->
-  <section class="pricing" id="pricing">
+  <section class="pricing parallax-section" id="pricing">
+    <!-- SVG Gradient Definitions for Integration Icons -->
+    <svg width="0" height="0" style="position: absolute;">
+      <defs>
+        <linearGradient id="instagramGradientPricing" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#FFDC80"/>
+          <stop offset="25%" stop-color="#F77737"/>
+          <stop offset="50%" stop-color="#E1306C"/>
+          <stop offset="75%" stop-color="#C13584"/>
+          <stop offset="100%" stop-color="#833AB4"/>
+        </linearGradient>
+      </defs>
+    </svg>
     <div class="section-header">
       <h2>Simple, Transparent Pricing</h2>
       <p>Choose the plan that fits your business</p>
@@ -91,28 +402,49 @@
           <p class="tier-description">{{ tier.description }}</p>
           <ul class="tier-features">
             @for (feature of tier.features; track feature) {
-              <li class="included">
-                <span class="material-icons">check_circle</span>
+              <li class="included" [class.integration-feature]="feature.includes('Integration')">
+                @if (feature === 'Instagram Integration') {
+                  <svg class="integration-icon instagram" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                  </svg>
+                } @else if (feature === 'Lightroom Integration') {
+                  <svg class="integration-icon lightroom" viewBox="0 0 24 24">
+                    <text x="12" y="13" dominant-baseline="middle" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#31a8ff">LrC</text>
+                  </svg>
+                } @else {
+                  <span class="material-icons">check_circle</span>
+                }
                 {{ feature }}
               </li>
             }
             @for (feature of tier.notIncluded; track feature) {
-              <li class="not-included">
-                <span class="material-icons">cancel</span>
+              <li class="not-included" [class.integration-feature]="feature.includes('Integration')">
+                @if (feature === 'Instagram Integration') {
+                  <svg class="integration-icon instagram" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                  </svg>
+                } @else if (feature === 'Lightroom Integration') {
+                  <svg class="integration-icon lightroom" viewBox="0 0 24 24">
+                    <text x="12" y="13" dominant-baseline="middle" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#31a8ff">LrC</text>
+                  </svg>
+                } @else {
+                  <span class="material-icons">cancel</span>
+                }
                 {{ feature }}
               </li>
             }
           </ul>
-          <button class="tier-cta" [class.primary]="tier.popular" (click)="scrollToContact()">
+          <a class="tier-cta" [class.primary]="tier.popular"
+             routerLink="/signup" [queryParams]="{tier: getTierSlug(tier.name)}">
             {{ tier.cta }}
-          </button>
+          </a>
         </div>
       }
     </div>
   </section>
 
   <!-- Testimonials Section -->
-  <section class="testimonials" id="testimonials">
+  <section class="testimonials parallax-section" id="testimonials">
     <div class="section-header">
       <h2>Loved by Photographers</h2>
       <p>See what our customers have to say</p>
@@ -282,8 +614,13 @@
         <a href="#faq">FAQ</a>
         <a href="#contact">Contact</a>
       </div>
+      <div class="footer-legal">
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href="/faq">FAQ</a>
+      </div>
       <div class="footer-copyright">
-        <p>&copy; 2025 PhotoDeck. All rights reserved.</p>
+        <p>&copy; 2026 PhotoDeck. All rights reserved.</p>
       </div>
     </div>
   </footer>

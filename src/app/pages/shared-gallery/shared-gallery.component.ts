@@ -1,23 +1,62 @@
-import { Component, OnInit, OnDestroy, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { PersonalGalleryService } from '../../services/personal-gallery.service';
 import { ImageService } from '../../services/image.service';
 import { AnalyticsService } from '../../services/analytics.service';
-import { PersonalGallery } from '../../models/gallery.model';
+import { AnalyticsSessionService } from '../../services/analytics-session.service';
+import { GalleryDeliveryService } from '../../services/gallery-delivery.service';
+import { TenantService } from '../../services/tenant.service';
+import { PersonalGallery, GalleryDelivery, DeliveryFile, GalleryTheme, DEFAULT_GALLERY_THEME } from '../../models/gallery.model';
+import { getThumbnailUrl } from '../../utils/thumbnail.utils';
+import JSZip from 'jszip';
+import { saveAs } from 'file-saver';
 
 @Component({
   selector: 'app-shared-gallery',
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="shared-gallery-container">
+    <div
+      class="shared-gallery-container"
+      [class.layout-masonry]="effectiveTheme().layout.type === 'masonry'"
+      [class.layout-grid]="effectiveTheme().layout.type === 'grid'"
+      [class.layout-carousel]="effectiveTheme().layout.type === 'carousel'"
+      [class.layout-filmstrip]="effectiveTheme().layout.type === 'filmstrip'"
+      [class.layout-stacked]="effectiveTheme().layout.type === 'stacked'"
+      [class.hover-zoom]="effectiveTheme().effects.hoverEffect === 'zoom'"
+      [class.hover-lift]="effectiveTheme().effects.hoverEffect === 'lift'"
+      [class.hover-fade]="effectiveTheme().effects.hoverEffect === 'fade'"
+      [class.hover-glow]="effectiveTheme().effects.hoverEffect === 'glow'"
+      [class.shadows-none]="effectiveTheme().effects.shadows === 'none'"
+      [class.shadows-subtle]="effectiveTheme().effects.shadows === 'subtle'"
+      [class.shadows-medium]="effectiveTheme().effects.shadows === 'medium'"
+      [class.shadows-dramatic]="effectiveTheme().effects.shadows === 'dramatic'"
+      [class.hero-fullscreen]="effectiveTheme().hero.style === 'fullscreen'"
+      [class.hero-split]="effectiveTheme().hero.style === 'split'"
+      [class.hero-minimal]="effectiveTheme().hero.style === 'minimal'"
+      [class.hero-none]="effectiveTheme().hero.style === 'none'"
+      [class.lightbox-cinema]="effectiveTheme().lightbox.style === 'cinema'"
+      [class.lightbox-minimal]="effectiveTheme().lightbox.style === 'minimal'"
+      [style.--gallery-bg]="effectiveTheme().colors?.background || '#fafafa'"
+      [style.--gallery-text]="effectiveTheme().colors?.text || '#333333'"
+      [style.--gallery-accent]="effectiveTheme().colors?.accent || '#333333'"
+      [style.--gallery-hero-overlay]="effectiveTheme().colors?.heroOverlay || 'rgba(0, 0, 0, 0.5)'"
+      [style.--gallery-hero-opacity]="effectiveTheme().hero.overlayOpacity / 100"
+      [style.--gallery-columns]="effectiveTheme().layout.columns"
+      [style.--gallery-spacing]="getSpacingValue()"
+      [style.--gallery-radius]="getRadiusValue()">
       <!-- Password Prompt -->
       @if (showPasswordPrompt()) {
         <div class="password-prompt">
           <div class="password-card">
-            <img src="images/Logo_Transparent.png" alt="RecreateStudio - Professional Photography" class="hero-logo-image">
+            <div class="lock-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
             <h2>Protected Gallery</h2>
             <p>This gallery is password protected. Please enter the password to continue.</p>
             <form (submit)="submitPassword($event)">
@@ -49,40 +88,199 @@ import { PersonalGallery } from '../../models/gallery.model';
 
       <!-- Gallery Content -->
       @if (gallery() && !showPasswordPrompt()) {
-        <!-- Hero Section with Cover Image -->
-        @if (heroImageUrl()) {
+        <!-- Hero Section with Cover Image (only for fullscreen/split styles, not minimal) -->
+        @if (heroImageUrl() && effectiveTheme().hero.style !== 'minimal') {
           <div class="hero-section">
             <img
               [src]="imageService.getImageUrl(heroImageUrl()!)"
               [alt]="gallery()!.title"
               class="hero-image">
-            <div class="hero-overlay">
-              <div class="hero-content">
+            <div class="hero-info-panel">
+              @if (deliveryReady()) {
+                <div class="panel-section delivery-section">
+                  <div class="delivery-status">
+                    <div class="delivery-icon">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                      </svg>
+                    </div>
+                    <div class="delivery-details">
+                      <span class="delivery-title">Photos Ready</span>
+                      <span class="delivery-count">{{ delivery()?.files?.length || 0 }} high-res files</span>
+                      @if (delivery()?.downloadExpiresAt) {
+                        <span class="delivery-expires">Until {{ delivery()!.downloadExpiresAt | date:'MMM d' }}</span>
+                      }
+                    </div>
+                  </div>
+                  <button class="btn-download" (click)="downloadAllAsZip()" [disabled]="downloadingZip()">
+                    @if (downloadingZip()) {
+                      <span>{{ zipDownloadProgress() }}%</span>
+                    } @else {
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                      </svg>
+                      Download All
+                    }
+                  </button>
+                </div>
+              }
+              <div class="panel-section gallery-section">
                 <h1>{{ gallery()!.title }}</h1>
                 @if (gallery()!.description) {
-                  <p class="description">
-                    {{ gallery()!.description }}
-                  </p>
+                  <p class="description">{{ gallery()!.description }}</p>
                 }
-                <div class="gallery-meta">
-                  <p class="client-name">For: {{ gallery()!.clientName }}</p>
-                  <p class="expiration">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <polyline points="12 6 12 12 16 14"></polyline>
-                    </svg>
-                    Available until {{ gallery()!.expiresAt | date:'fullDate' }}
-                  </p>
-                  <p class="image-count">{{ gallery()!.imageUrls.length }} images</p>
-                </div>
-                <button class="btn-view-gallery" (click)="scrollToGallery()">
-                  View Gallery
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
-                </button>
+                <p class="client-name">Prepared for {{ gallery()!.clientName }}</p>
               </div>
             </div>
+          </div>
+        }
+
+        <!-- Minimal Header (Title Only - no cover image) -->
+        @if (effectiveTheme().hero.style === 'minimal') {
+          <header class="minimal-header">
+            <div class="minimal-info-panel">
+              @if (deliveryReady()) {
+                <div class="panel-section delivery-section">
+                  <div class="delivery-status">
+                    <div class="delivery-icon">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                      </svg>
+                    </div>
+                    <div class="delivery-details">
+                      <span class="delivery-title">Photos Ready</span>
+                      <span class="delivery-count">{{ delivery()?.files?.length || 0 }} high-res files</span>
+                      @if (delivery()?.downloadExpiresAt) {
+                        <span class="delivery-expires">Until {{ delivery()!.downloadExpiresAt | date:'MMM d' }}</span>
+                      }
+                    </div>
+                  </div>
+                  <button class="btn-download" (click)="downloadAllAsZip()" [disabled]="downloadingZip()">
+                    @if (downloadingZip()) {
+                      <span>{{ zipDownloadProgress() }}%</span>
+                    } @else {
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                      </svg>
+                      Download All
+                    }
+                  </button>
+                </div>
+              }
+              <div class="panel-section gallery-section">
+                <div class="header-accent"></div>
+                <h1>{{ gallery()!.title }}</h1>
+                @if (gallery()!.description) {
+                  <p class="description">{{ gallery()!.description }}</p>
+                }
+                <p class="client-greeting">Prepared for <strong>{{ gallery()!.clientName }}</strong></p>
+              </div>
+            </div>
+          </header>
+        }
+
+        <!-- Gallery Action Bar -->
+        <div class="gallery-action-bar">
+          <div class="action-bar-content">
+            <div class="action-bar-meta">
+              <div class="meta-item">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 21"></polyline>
+                </svg>
+                <span>{{ gallery()!.imageUrls.length }} photos</span>
+              </div>
+              <div class="meta-item">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span>Available until {{ gallery()!.expiresAt | date:'mediumDate' }}</span>
+              </div>
+            </div>
+            <div class="action-bar-actions">
+              @if (favorites().size > 0) {
+                <div class="selection-indicator favorites">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                  </svg>
+                  <span>{{ favorites().size }}</span>
+                </div>
+              }
+              @if (cart().size > 0 && !deliveryReady()) {
+                <button class="btn-review-submit" (click)="openCartModal()">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="9 11 12 14 22 4"></polyline>
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                  </svg>
+                  <span>Review & Submit</span>
+                  <span class="count-badge">{{ cart().size }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Delivery Files Section -->
+        @if (deliveryReady() && delivery()?.files?.length) {
+          <div class="delivery-files-section">
+            <div class="delivery-files-header">
+              <div class="section-title">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                <h2>Your Photos</h2>
+                <span class="file-count">{{ delivery()!.files.length }} files ready</span>
+              </div>
+            </div>
+            <div class="delivery-files-grid">
+              @for (file of delivery()!.files; track file.id) {
+                <div class="delivery-file-card">
+                  <div class="file-preview">
+                    <img [src]="getThumbUrl(file.originalImageUrl)" [alt]="file.originalFilename" loading="lazy">
+                    <span class="hires-label">Hi-Res</span>
+                  </div>
+                  <div class="file-info">
+                    <span class="file-name">{{ file.originalFilename }}</span>
+                    <span class="file-size">{{ formatFileSize(file.fileSize) }}</span>
+                  </div>
+                  <button
+                    class="btn-download-file"
+                    (click)="downloadFile(file)"
+                    [disabled]="downloadingFile() === file.id">
+                    @if (downloadingFile() === file.id) {
+                      <div class="btn-spinner-small"></div>
+                    } @else {
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                      </svg>
+                    }
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Delivery Expired Notice -->
+        @if (deliveryExpired()) {
+          <div class="delivery-expired-notice">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span>Download period has expired. Please contact the photographer for access.</span>
           </div>
         }
 
@@ -258,7 +456,7 @@ import { PersonalGallery } from '../../models/gallery.model';
                             <div class="selection-thumbnails">
                               @for (imageUrl of Array.from(cart()); track imageUrl) {
                                 <div class="thumbnail-item">
-                                  <img [src]="imageService.getImageUrl(imageUrl)" [alt]="'Selected image'">
+                                  <img [src]="getThumbUrl(imageUrl)" [alt]="'Selected image'" loading="lazy">
                                 </div>
                               }
                             </div>
@@ -275,7 +473,7 @@ import { PersonalGallery } from '../../models/gallery.model';
                             <div class="selection-thumbnails">
                               @for (imageUrl of Array.from(favorites()); track imageUrl) {
                                 <div class="thumbnail-item">
-                                  <img [src]="imageService.getImageUrl(imageUrl)" [alt]="'Favorite image'">
+                                  <img [src]="getThumbUrl(imageUrl)" [alt]="'Favorite image'" loading="lazy">
                                 </div>
                               }
                             </div>
@@ -284,13 +482,27 @@ import { PersonalGallery } from '../../models/gallery.model';
                       </div>
                     }
                   </div>
+
+                  <!-- Review & Submit Section (only show when not delivered) -->
+                  @if (!deliveryReady() && cart().size > 0) {
+                    <div class="sidebar-submit">
+                      <button class="btn-review-submit" (click)="openCartModal(); closeLightbox()">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <polyline points="9 11 12 14 22 4"></polyline>
+                          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                        </svg>
+                        <span>Review & Submit Selections</span>
+                        <span class="submit-count">({{ cart().size }})</span>
+                      </button>
+                    </div>
+                  }
                 </div>
               </div>
             </div>
           }
 
-          <!-- Floating Cart Button -->
-          @if (cart().size > 0 || favorites().size > 0) {
+          <!-- Floating Cart Button (hide when delivered) -->
+          @if ((cart().size > 0 || favorites().size > 0) && !deliveryReady()) {
             <button class="floating-cart-btn" (click)="openCartModal()">
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="9" cy="21" r="1"></circle>
@@ -302,9 +514,13 @@ import { PersonalGallery } from '../../models/gallery.model';
             </button>
           }
 
-          <footer class="gallery-footer">
-            <img src="images/Logo_Transparent.png" alt="RecreateStudio - Professional Photography" class="hero-logo-image">
-          </footer>
+          @if (subscriptionTier() === 'basic') {
+            <footer class="gallery-footer">
+              <a href="https://photodeck.us" target="_blank" rel="noopener" class="photodeck-branding">
+                Powered by <strong>PhotoDeck</strong>
+              </a>
+            </footer>
+          }
         </div>
       }
 
@@ -346,7 +562,7 @@ import { PersonalGallery } from '../../models/gallery.model';
                   <div class="cart-images-grid">
                     @for (imageUrl of Array.from(cart()); track imageUrl) {
                       <div class="cart-image-item">
-                        <img [src]="imageService.getImageUrl(imageUrl)" [alt]="'Selected image'">
+                        <img [src]="getThumbUrl(imageUrl)" [alt]="'Selected image'" loading="lazy">
                         <button class="remove-from-cart-btn" (click)="toggleCart(imageUrl)" title="Remove from cart">
                           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -368,7 +584,7 @@ import { PersonalGallery } from '../../models/gallery.model';
                   <div class="cart-images-grid">
                     @for (imageUrl of Array.from(favorites()); track imageUrl) {
                       <div class="cart-image-item">
-                        <img [src]="imageService.getImageUrl(imageUrl)" [alt]="'Favorite image'">
+                        <img [src]="getThumbUrl(imageUrl)" [alt]="'Favorite image'" loading="lazy">
                         <button class="remove-from-cart-btn" (click)="toggleFavorite(imageUrl)" title="Remove from favorites">
                           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -417,6 +633,86 @@ import { PersonalGallery } from '../../models/gallery.model';
                   <span>{{ gallery()?.clientSelections?.isSubmitted ? 'Update' : 'Submit' }} Selections</span>
                 }
               </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Downloads Modal -->
+      @if (showDownloadsModal()) {
+        <div class="downloads-modal-overlay" (click)="closeDownloadsModal()">
+          <div class="downloads-modal" (click)="$event.stopPropagation()">
+            <div class="downloads-modal-header">
+              <div class="header-info">
+                <h2>Your Photos</h2>
+                <p>{{ delivery()?.files?.length || 0 }} high-resolution files ready to download</p>
+              </div>
+              <button class="close-btn" (click)="closeDownloadsModal()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+
+            <div class="downloads-modal-body">
+              <!-- Download All Button -->
+              <div class="download-all-section">
+                <button class="btn-download-zip" (click)="downloadAllAsZip()" [disabled]="downloadingZip()">
+                  @if (downloadingZip()) {
+                    <div class="btn-spinner"></div>
+                    <span>Preparing ZIP... {{ zipDownloadProgress() }}%</span>
+                  } @else {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="7 10 12 15 17 10"></polyline>
+                      <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Download All as ZIP</span>
+                  }
+                </button>
+              </div>
+
+              <!-- Individual Files Grid -->
+              <div class="files-grid">
+                @for (file of delivery()?.files || []; track file.id) {
+                  <div class="file-card">
+                    <div class="file-thumbnail">
+                      <img [src]="getThumbUrl(file.originalImageUrl)" [alt]="file.originalFilename" loading="lazy">
+                    </div>
+                    <div class="file-info">
+                      <span class="file-name" [title]="file.originalFilename">{{ file.originalFilename }}</span>
+                      <span class="file-size">{{ formatFileSize(file.fileSize) }}</span>
+                    </div>
+                    <button
+                      class="btn-download-file"
+                      (click)="downloadFile(file)"
+                      [disabled]="downloadingFile() === file.id">
+                      @if (downloadingFile() === file.id) {
+                        <div class="btn-spinner-small"></div>
+                      } @else {
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="7 10 12 15 17 10"></polyline>
+                          <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                      }
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <div class="downloads-modal-footer">
+              @if (delivery()?.downloadExpiresAt) {
+                <p class="expiry-notice">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                  </svg>
+                  Downloads available until {{ delivery()!.downloadExpiresAt | date:'fullDate' }}
+                </p>
+              }
             </div>
           </div>
         </div>
@@ -471,6 +767,8 @@ import { PersonalGallery } from '../../models/gallery.model';
   styleUrls: ['./shared-gallery.component.scss']
 })
 export class SharedGalleryComponent implements OnInit, OnDestroy {
+  private tenantService = inject(TenantService);
+
   gallery = signal<PersonalGallery | null>(null);
   loading = signal(true);
   showPasswordPrompt = signal(false);
@@ -478,6 +776,24 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
   currentImageIndex = signal(0);
   password = '';
   passwordError = signal('');
+  subscriptionTier = signal<'basic' | 'premium' | 'enterprise' | null>(null);
+
+  // Computed theme (merges gallery theme with defaults)
+  effectiveTheme = computed<GalleryTheme>(() => {
+    const galleryTheme = this.gallery()?.theme;
+    if (!galleryTheme) {
+      return DEFAULT_GALLERY_THEME;
+    }
+    // Deep merge with defaults
+    return {
+      presetId: galleryTheme.presetId,
+      layout: { ...DEFAULT_GALLERY_THEME.layout, ...galleryTheme.layout },
+      hero: { ...DEFAULT_GALLERY_THEME.hero, ...galleryTheme.hero },
+      colors: galleryTheme.colors,
+      effects: { ...DEFAULT_GALLERY_THEME.effects, ...galleryTheme.effects },
+      lightbox: { ...DEFAULT_GALLERY_THEME.lightbox, ...galleryTheme.lightbox },
+    };
+  });
 
   // Client selections state
   favorites = signal<Set<string>>(new Set());
@@ -490,6 +806,17 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
   showToast = signal(false);
   toastMessage = signal('');
   toastType = signal<'success' | 'error' | 'info'>('success');
+
+  // Delivery download state
+  delivery = signal<GalleryDelivery | null>(null);
+  showDownloadsModal = signal(false);
+  downloadingFile = signal<string | null>(null);
+  downloadingZip = signal(false);
+  zipDownloadProgress = signal(0);
+  deliveryReady = signal(false);
+  deliveryExpired = signal(false);
+
+  private deliveryService = inject(GalleryDeliveryService);
 
   // Thumbnail state
   thumbnails = signal<string[]>([]);
@@ -522,6 +849,13 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
   // Expose Array for template use
   Array = Array;
 
+  // Analytics Pro tracking
+  private analyticsSession = inject(AnalyticsSessionService);
+  private scrollTrackingEnabled = false;
+  private galleryStartTime = 0;
+  private lastScrollDepth = 0;
+  private shareToken: string | null = null;
+
   constructor(
     private route: ActivatedRoute,
     private galleryService: PersonalGalleryService,
@@ -530,9 +864,9 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
   ) { }
 
   ngOnInit() {
-    const shareToken = this.route.snapshot.paramMap.get('token');
-    if (shareToken) {
-      this.loadGallery(shareToken);
+    this.shareToken = this.route.snapshot.paramMap.get('token');
+    if (this.shareToken) {
+      this.loadGallery(this.shareToken);
     } else {
       this.loading.set(false);
     }
@@ -544,6 +878,113 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
 
     // Clear loaded images set
     this.loadedImages.set(new Set());
+
+    // Stop scroll tracking and send final engagement data
+    this.stopScrollTracking();
+  }
+
+  /**
+   * Start scroll tracking for gallery engagement metrics
+   */
+  private startScrollTracking(gallery: PersonalGallery): void {
+    if (typeof window === 'undefined') return;
+
+    this.galleryStartTime = Date.now();
+    this.scrollTrackingEnabled = true;
+    this.lastScrollDepth = 0;
+
+    // Track scroll depth on scroll events (debounced)
+    let scrollTimeout: any;
+    const scrollHandler = () => {
+      if (!this.scrollTrackingEnabled) return;
+
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
+        const scrollDepth = this.calculateScrollDepth();
+        if (scrollDepth > this.lastScrollDepth) {
+          this.lastScrollDepth = scrollDepth;
+        }
+      }, 250);
+    };
+
+    // Handler for when user leaves the page
+    const beforeUnloadHandler = () => {
+      this.sendEngagementData();
+    };
+
+    // Handler for when page visibility changes (tab switch, minimize)
+    const visibilityChangeHandler = () => {
+      if (document.visibilityState === 'hidden') {
+        this.sendEngagementData();
+      }
+    };
+
+    window.addEventListener('scroll', scrollHandler);
+    window.addEventListener('beforeunload', beforeUnloadHandler);
+    document.addEventListener('visibilitychange', visibilityChangeHandler);
+
+    // Store handlers for cleanup
+    (this as any)._scrollHandler = scrollHandler;
+    (this as any)._beforeUnloadHandler = beforeUnloadHandler;
+    (this as any)._visibilityChangeHandler = visibilityChangeHandler;
+  }
+
+  /**
+   * Stop scroll tracking and send final engagement data
+   */
+  private stopScrollTracking(): void {
+    this.sendEngagementData();
+    this.scrollTrackingEnabled = false;
+
+    // Remove all listeners
+    if ((this as any)._scrollHandler) {
+      window.removeEventListener('scroll', (this as any)._scrollHandler);
+    }
+    if ((this as any)._beforeUnloadHandler) {
+      window.removeEventListener('beforeunload', (this as any)._beforeUnloadHandler);
+    }
+    if ((this as any)._visibilityChangeHandler) {
+      document.removeEventListener('visibilitychange', (this as any)._visibilityChangeHandler);
+    }
+  }
+
+  /**
+   * Send engagement data to analytics (called on page leave/hide)
+   */
+  private engagementDataSent = false;
+  private sendEngagementData(): void {
+    // Prevent sending multiple times
+    if (this.engagementDataSent) return;
+
+    const gallery = this.gallery();
+    if (gallery && this.galleryStartTime > 0) {
+      const timeOnGallery = Math.round((Date.now() - this.galleryStartTime) / 1000);
+
+      // Only track if user spent more than 3 seconds
+      if (timeOnGallery > 3) {
+        this.engagementDataSent = true;
+        this.analytics.trackGalleryScrollDepth(
+          gallery.id || this.shareToken || '',
+          this.lastScrollDepth,
+          timeOnGallery,
+          gallery.tenantId
+        );
+      }
+    }
+  }
+
+  /**
+   * Calculate current scroll depth as a percentage
+   */
+  private calculateScrollDepth(): number {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+
+    if (docHeight <= 0) return 100;
+
+    return Math.min(100, Math.round((scrollTop / docHeight) * 100));
   }
 
   loadGallery(shareToken: string, password?: string) {
@@ -566,8 +1007,19 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
           this.analytics.trackGalleryView(
             gallery.id || shareToken,
             gallery.title,
-            gallery.imageUrls.length
+            gallery.imageUrls.length,
+            gallery.tenantId
           );
+
+          // Track gallery access for Analytics Pro (funnel tracking)
+          this.analytics.trackGalleryAccess(
+            gallery.id || shareToken,
+            gallery.title,
+            gallery.tenantId
+          );
+
+          // Start scroll tracking for engagement metrics
+          this.startScrollTracking(gallery);
 
           // Load existing selections if any
           if (gallery.clientSelections) {
@@ -577,6 +1029,12 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
 
           // Find first landscape image for hero and set up gallery images
           this.setupGalleryImages();
+
+          // Load delivery status for download banner
+          this.loadDeliveryStatus();
+
+          // Load tenant subscription tier for branding
+          this.loadSubscriptionTier(gallery.tenantId);
         } else {
           this.gallery.set(null);
         }
@@ -597,6 +1055,17 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
         }
       }
     });
+  }
+
+  private async loadSubscriptionTier(tenantId: string) {
+    try {
+      const tier = await this.tenantService.getSubscriptionTier(tenantId);
+      this.subscriptionTier.set(tier);
+    } catch (error) {
+      console.error('Error loading subscription tier:', error);
+      // Default to basic if error (show branding)
+      this.subscriptionTier.set('basic');
+    }
   }
 
   private async setupGalleryImages() {
@@ -758,6 +1227,25 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
     const gallery = this.gallery();
     if (gallery) {
       this.analytics.trackImageLightboxOpen(index, gallery.imageUrls.length);
+
+      // Track lightbox open for Analytics Pro
+      this.analytics.trackLightboxOpenPro(
+        gallery.id || this.shareToken || '',
+        index,
+        gallery.imageUrls.length,
+        gallery.tenantId
+      );
+
+      // Track image view for Analytics Pro
+      const imageUrl = gallery.imageUrls[index];
+      if (imageUrl) {
+        this.analytics.trackImageViewPro(
+          gallery.id || this.shareToken || '',
+          index,
+          imageUrl,
+          gallery.tenantId
+        );
+      }
     }
   }
 
@@ -768,19 +1256,43 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
 
   nextImage(event: Event) {
     event.stopPropagation();
-    if (this.gallery() && this.currentImageIndex() < this.gallery()!.imageUrls.length - 1) {
+    const gallery = this.gallery();
+    if (gallery && this.currentImageIndex() < gallery.imageUrls.length - 1) {
       const newIndex = this.currentImageIndex() + 1;
       this.currentImageIndex.set(newIndex);
       this.analytics.trackImageNavigation('next', newIndex);
+
+      // Track image view for Analytics Pro
+      const imageUrl = gallery.imageUrls[newIndex];
+      if (imageUrl) {
+        this.analytics.trackImageViewPro(
+          gallery.id || this.shareToken || '',
+          newIndex,
+          imageUrl,
+          gallery.tenantId
+        );
+      }
     }
   }
 
   previousImage(event: Event) {
     event.stopPropagation();
-    if (this.currentImageIndex() > 0) {
+    const gallery = this.gallery();
+    if (gallery && this.currentImageIndex() > 0) {
       const newIndex = this.currentImageIndex() - 1;
       this.currentImageIndex.set(newIndex);
       this.analytics.trackImageNavigation('previous', newIndex);
+
+      // Track image view for Analytics Pro
+      const imageUrl = gallery.imageUrls[newIndex];
+      if (imageUrl) {
+        this.analytics.trackImageViewPro(
+          gallery.id || this.shareToken || '',
+          newIndex,
+          imageUrl,
+          gallery.tenantId
+        );
+      }
     }
   }
 
@@ -798,12 +1310,15 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
   }
 
   getImageSrc(index: number, relativeUrl: string): string {
-    // Use thumbnail if available, otherwise use full image
-    const thumbnail = this.thumbnails()[index];
-    if (thumbnail && thumbnail.length > 0) {
-      return thumbnail;
-    }
-    return this.imageService.getImageUrl(relativeUrl);
+    // Use server-side generated thumbnail for grid display
+    const fullUrl = this.imageService.getImageUrl(relativeUrl);
+    return getThumbnailUrl(fullUrl);
+  }
+
+  /** Get thumbnail URL for a relative image path */
+  getThumbUrl(relativeUrl: string): string {
+    const fullUrl = this.imageService.getImageUrl(relativeUrl);
+    return getThumbnailUrl(fullUrl);
   }
 
   onImageLoad(index: number): void {
@@ -986,5 +1501,217 @@ export class SharedGalleryComponent implements OnInit, OnDestroy {
     setTimeout(() => {
       this.showToast.set(false);
     }, 4000);
+  }
+
+  // ============================================================================
+  // Delivery Download Methods
+  // ============================================================================
+
+  private loadDeliveryStatus(): void {
+    const gallery = this.gallery();
+    if (!gallery?.id) return;
+
+    // Check if delivery exists in clientSelections
+    const deliveryData = gallery.clientSelections?.delivery;
+    if (deliveryData) {
+      this.delivery.set(deliveryData);
+
+      // Check delivery status
+      if (deliveryData.status === 'ready') {
+        // Check if expired
+        const now = new Date();
+        const expiresAt = deliveryData.downloadExpiresAt instanceof Date
+          ? deliveryData.downloadExpiresAt
+          : new Date(deliveryData.downloadExpiresAt);
+
+        if (now > expiresAt) {
+          this.deliveryExpired.set(true);
+          this.deliveryReady.set(false);
+        } else {
+          this.deliveryReady.set(true);
+          this.deliveryExpired.set(false);
+        }
+      } else if (deliveryData.status === 'expired') {
+        this.deliveryExpired.set(true);
+        this.deliveryReady.set(false);
+      } else {
+        this.deliveryReady.set(false);
+        this.deliveryExpired.set(false);
+      }
+    }
+  }
+
+  openDownloadsModal(): void {
+    this.showDownloadsModal.set(true);
+    document.body.style.overflow = 'hidden';
+
+    // Track modal open
+    this.analytics.trackCustomEvent('downloads_modal_opened', {
+      galleryId: this.gallery()?.id,
+      fileCount: this.delivery()?.files?.length || 0
+    });
+  }
+
+  closeDownloadsModal(): void {
+    this.showDownloadsModal.set(false);
+    document.body.style.overflow = '';
+  }
+
+  async downloadFile(file: DeliveryFile): Promise<void> {
+    const gallery = this.gallery();
+    if (!gallery?.id) return;
+
+    this.downloadingFile.set(file.id);
+
+    try {
+      // Fetch the file
+      const response = await fetch(file.downloadUrl);
+      if (!response.ok) {
+        throw new Error('Failed to download file');
+      }
+
+      const blob = await response.blob();
+
+      // Trigger browser download
+      saveAs(blob, file.originalFilename);
+
+      // Record download for analytics
+      this.deliveryService.recordDownload(gallery.id, file.id).subscribe({
+        error: (err) => console.error('Failed to record download:', err)
+      });
+
+      // Track download
+      this.analytics.trackCustomEvent('delivery_file_downloaded', {
+        galleryId: gallery.id,
+        fileId: file.id,
+        fileName: file.originalFilename,
+        fileSize: file.fileSize
+      });
+
+      this.showToastMessage('Download started!', 'success');
+    } catch (error) {
+      console.error('Download error:', error);
+      this.showToastMessage('Failed to download file. Please try again.', 'error');
+    } finally {
+      this.downloadingFile.set(null);
+    }
+  }
+
+  async downloadAllAsZip(): Promise<void> {
+    const gallery = this.gallery();
+    const deliveryData = this.delivery();
+
+    if (!gallery?.id || !deliveryData?.files?.length) {
+      this.showToastMessage('No files available for download.', 'error');
+      return;
+    }
+
+    this.downloadingZip.set(true);
+    this.zipDownloadProgress.set(0);
+
+    try {
+      const zip = new JSZip();
+      const files = deliveryData.files;
+      let completed = 0;
+
+      // Download all files and add to ZIP
+      for (const file of files) {
+        try {
+          const response = await fetch(file.downloadUrl);
+          if (!response.ok) {
+            console.warn(`Failed to fetch ${file.originalFilename}`);
+            continue;
+          }
+
+          const blob = await response.blob();
+          zip.file(file.originalFilename, blob);
+
+          completed++;
+          const progress = Math.round((completed / files.length) * 90); // Reserve 10% for ZIP generation
+          this.zipDownloadProgress.set(progress);
+        } catch (err) {
+          console.warn(`Error downloading ${file.originalFilename}:`, err);
+        }
+      }
+
+      // Generate ZIP file
+      this.zipDownloadProgress.set(95);
+
+      const zipBlob = await zip.generateAsync({
+        type: 'blob',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 6 }
+      }, (metadata) => {
+        const progress = 90 + Math.round(metadata.percent * 0.1);
+        this.zipDownloadProgress.set(progress);
+      });
+
+      this.zipDownloadProgress.set(100);
+
+      // Generate filename
+      const galleryTitle = gallery.title.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+      const zipFilename = `${galleryTitle}_photos.zip`;
+
+      // Trigger download
+      saveAs(zipBlob, zipFilename);
+
+      // Record downloads for all files
+      for (const file of files) {
+        this.deliveryService.recordDownload(gallery.id, file.id).subscribe({
+          error: (err) => console.error('Failed to record download:', err)
+        });
+      }
+
+      // Track ZIP download
+      this.analytics.trackCustomEvent('delivery_zip_downloaded', {
+        galleryId: gallery.id,
+        fileCount: files.length,
+        totalSize: files.reduce((sum, f) => sum + f.fileSize, 0)
+      });
+
+      this.showToastMessage('Your photos are downloading!', 'success');
+    } catch (error) {
+      console.error('ZIP generation error:', error);
+      this.showToastMessage('Failed to create ZIP file. Please try downloading individual files.', 'error');
+    } finally {
+      this.downloadingZip.set(false);
+      this.zipDownloadProgress.set(0);
+    }
+  }
+
+  formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  // ============================================================================
+  // Theme Helper Methods
+  // ============================================================================
+
+  getSpacingValue(): string {
+    const spacing = this.effectiveTheme().layout.spacing;
+    switch (spacing) {
+      case 'none': return '0';
+      case 'compact': return '2px';
+      case 'small': return '4px';
+      case 'medium': return '8px';
+      case 'large': return '12px';
+      default: return '4px';
+    }
+  }
+
+  getRadiusValue(): string {
+    const radius = this.effectiveTheme().layout.borderRadius;
+    switch (radius) {
+      case 'none': return '0';
+      case 'small': return '0';
+      case 'medium': return '4px';
+      case 'large': return '8px';
+      case 'full': return '9999px';
+      default: return '0';
+    }
   }
 }

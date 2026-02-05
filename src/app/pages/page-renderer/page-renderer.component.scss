@@ -9,13 +9,13 @@
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  color: var(--light-purple);
+  color: var(--page-heading-color, var(--light-purple));
 
   .spinner {
     width: 50px;
     height: 50px;
-    border: 4px solid rgba(192, 132, 252, 0.2);
-    border-top-color: var(--primary-purple);
+    border: 4px solid color-mix(in srgb, var(--primary-color, #c084fc) 20%, transparent);
+    border-top-color: var(--primary-color, var(--primary-purple));
     border-radius: 50%;
     animation: spin 1s linear infinite;
     margin-bottom: 1.5rem;
@@ -24,7 +24,7 @@
   p {
     font-size: 1.1rem;
     font-weight: 300;
-    color: var(--text-muted);
+    color: var(--page-text-color, var(--text-muted));
   }
 }
 
@@ -46,9 +46,9 @@
   h1 {
     font-size: 4rem;
     font-weight: 200;
-    color: var(--light-purple);
+    color: var(--page-heading-color, var(--light-purple));
     margin-bottom: 1rem;
-    background: var(--gradient-text);
+    background: linear-gradient(135deg, var(--page-heading-color, #e6d7ff), var(--primary-color, #c084fc));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -56,7 +56,7 @@
 
   p {
     font-size: 1.3rem;
-    color: var(--text-muted);
+    color: var(--page-text-color, var(--text-muted));
     margin-bottom: 2.5rem;
     font-weight: 300;
     max-width: 600px;
@@ -64,10 +64,10 @@
 
   .btn-primary {
     padding: 1rem 2.5rem;
-    background: var(--gradient-primary);
+    background: linear-gradient(135deg, var(--primary-color, #c084fc), var(--accent-color, #8b5cf6));
     color: white;
     text-decoration: none;
-    border-radius: 8px;
+    border-radius: var(--page-border-radius, 8px);
     font-size: 1rem;
     font-weight: 500;
     letter-spacing: 0.5px;
@@ -76,7 +76,7 @@
 
     &:hover {
       transform: translateY(-2px);
-      box-shadow: 0 8px 25px rgba(192, 132, 252, 0.4);
+      box-shadow: 0 8px 25px color-mix(in srgb, var(--primary-color, #c084fc) 40%, transparent);
     }
   }
 }
@@ -199,13 +199,13 @@
   h2 {
     font-size: 2.5rem;
     font-weight: 300;
-    color: var(--light-purple);
+    color: var(--page-heading-color, var(--light-purple));
     margin-bottom: 1rem;
   }
 
   p {
     font-size: 1.2rem;
-    color: var(--text-muted);
+    color: var(--page-text-color, var(--text-muted));
     font-weight: 300;
   }
 }

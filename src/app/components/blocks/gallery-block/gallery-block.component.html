@@ -5,27 +5,93 @@
       <h2 class="gallery-heading">{{ config.heading }}</h2>
     }
 
-    <!-- Gallery Grid -->
-    <div class="gallery-grid">
-      @for (image of sortedImages; track image.id) {
-        <div class="gallery-item">
-          <div class="gallery-image-wrapper">
-            <img
-              [src]="getThumbnailUrl(image)"
-              [alt]="image.alt"
-              class="gallery-image"
-              (error)="onImageError($event)"
-              loading="lazy">
+    <!-- Apple-style Carousel -->
+    @if (isCarousel) {
+      <div class="carousel-container">
+        <div class="carousel-stage">
+          @for (image of sortedImages; track image.id; let i = $index) {
+            <div
+              class="carousel-item"
+              [class.active]="i === currentIndex()"
+              [class.prev]="getItemPosition(i) === 'prev'"
+              [class.next]="getItemPosition(i) === 'next'"
+              [style]="getItemStyle(i)"
+              (click)="goToSlide(i)">
+              <div class="gallery-image-wrapper">
+                <img
+                  [src]="getThumbnailUrl(image)"
+                  [alt]="image.alt"
+                  class="gallery-image"
+                  (error)="onImageError($event)"
+                  loading="lazy">
 
-            @if (image.caption) {
-              <div class="gallery-caption">
-                {{ image.caption }}
+                @if (image.caption && i === currentIndex()) {
+                  <div class="gallery-caption">
+                    {{ image.caption }}
+                  </div>
+                }
               </div>
+            </div>
+          }
+        </div>
+
+        <!-- Navigation Arrows -->
+        @if (sortedImages.length > 1) {
+          <button
+            class="carousel-nav carousel-nav-prev"
+            [class.disabled]="!canNavigatePrev"
+            (click)="navigatePrev()"
+            [attr.aria-label]="'Previous image'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <button
+            class="carousel-nav carousel-nav-next"
+            [class.disabled]="!canNavigateNext"
+            (click)="navigateNext()"
+            [attr.aria-label]="'Next image'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+
+          <!-- Dots Navigation -->
+          <div class="carousel-dots">
+            @for (image of sortedImages; track image.id; let i = $index) {
+              <button
+                class="carousel-dot"
+                [class.active]="i === currentIndex()"
+                (click)="goToSlide(i)"
+                [attr.aria-label]="'Go to image ' + (i + 1)">
+              </button>
             }
           </div>
-        </div>
-      }
-    </div>
+        }
+      </div>
+    } @else {
+      <!-- Standard Gallery Grid -->
+      <div class="gallery-grid">
+        @for (image of sortedImages; track image.id) {
+          <div class="gallery-item">
+            <div class="gallery-image-wrapper">
+              <img
+                [src]="getThumbnailUrl(image)"
+                [alt]="image.alt"
+                class="gallery-image"
+                (error)="onImageError($event)"
+                loading="lazy">
+
+              @if (image.caption) {
+                <div class="gallery-caption">
+                  {{ image.caption }}
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
 
     <!-- Empty state -->
     @if (config.images.length === 0) {

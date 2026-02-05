@@ -5,6 +5,7 @@ import { Asset, AssetType, formatFileSize } from '../../models/asset.model';
 import { AssetService } from '../../services/asset.service';
 import { Auth } from '@angular/fire/auth';
 import { AdminSubnavComponent } from '../../components/admin-subnav.component';
+import { getThumbnailUrl } from '../../utils/thumbnail.utils';
 
 @Component({
   selector: 'app-asset-library',
@@ -140,6 +141,19 @@ export class AssetLibraryComponent implements OnInit {
         return 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8';
       default:
         return 'M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z M13 2v7h7';
+    }
+  }
+
+  /** Get thumbnail URL for grid display */
+  getThumbUrl(url: string): string {
+    return getThumbnailUrl(url);
+  }
+
+  /** Fallback to original if thumbnail doesn't exist */
+  onImageError(event: Event, originalUrl: string) {
+    const img = event.target as HTMLImageElement;
+    if (img.src !== originalUrl) {
+      img.src = originalUrl;
     }
   }
 }

@@ -7,7 +7,8 @@
     "build": "ng build",
     "build:gh-pages": "ng build --configuration production --base-href /",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "build:lightroom": "node scripts/build-lightroom-plugin.js"
   },
   "prettier": {
     "printWidth": 100,
@@ -34,8 +35,11 @@
     "@angular/router": "^20.3.0",
     "@octokit/rest": "^22.0.1",
     "chart.js": "^4.5.1",
+    "cropperjs": "^1.6.2",
+    "file-saver": "^2.0.5",
     "firebase": "^11.10.0",
     "firebase-admin": "^13.6.0",
+    "jszip": "^3.10.1",
     "ngx-quill": "^28.0.2",
     "quill": "^2.0.3",
     "rxjs": "~7.8.0",
@@ -45,6 +49,7 @@
     "@angular/build": "^20.3.7",
     "@angular/cli": "^20.3.7",
     "@angular/compiler-cli": "^20.3.0",
+    "@types/file-saver": "^2.0.7",
     "@types/jasmine": "~5.1.0",
     "jasmine-core": "~5.9.0",
     "karma": "~6.4.0",

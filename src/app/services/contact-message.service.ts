@@ -14,6 +14,8 @@ import {
 } from '@angular/fire/firestore';
 import { TenantService } from './tenant.service';
 
+export type InquirySource = 'contact_page' | 'gallery_cta' | 'package_page' | 'promo_banner';
+
 export interface ContactMessage {
   id?: string;
   tenantId: string; // Tenant/photographer ID (for multi-tenant isolation)
@@ -28,6 +30,11 @@ export interface ContactMessage {
   status: 'new' | 'read' | 'archived';
   createdAt: Timestamp;
   readAt?: Timestamp;
+  // Response time tracking (Analytics Pro)
+  respondedAt?: Timestamp;
+  responseTimeMinutes?: number;
+  // Inquiry source tracking (Analytics Pro)
+  source?: InquirySource;
 }
 
 @Injectable({
@@ -147,6 +154,94 @@ export class ContactMessageService {
     } catch (error) {
       console.error('Error getting unread count:', error);
       return 0;
+    }
+  }
+
+  /**
+   * Mark a message as responded and calculate response time
+   * This is called when the photographer sends a reply
+   */
+  async markAsResponded(messageId: string): Promise<void> {
+    try {
+      const messageRef = doc(this.firestore, 'contact-messages', messageId);
+
+      // First get the message to calculate response time
+      const messagesRef = collection(this.firestore, 'contact-messages');
+      const q = query(messagesRef, where('id', '==', messageId));
+      const snapshot = await getDocs(q);
+
+      if (snapshot.empty) {
+        throw new Error('Message not found');
+      }
+
+      const messageData = snapshot.docs[0].data() as ContactMessage;
+      const createdAt = messageData.createdAt.toDate();
+      const respondedAt = new Date();
+      const responseTimeMinutes = Math.round((respondedAt.getTime() - createdAt.getTime()) / (1000 * 60));
+
+      await updateDoc(messageRef, {
+        respondedAt: Timestamp.now(),
+        responseTimeMinutes,
+      });
+    } catch (error) {
+      console.error('Error marking message as responded:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a message with source tracking
+   */
+  async createMessageWithSource(
+    messageData: Omit<ContactMessage, 'id' | 'status' | 'createdAt' | 'tenantId'>,
+    source: InquirySource
+  ): Promise<string> {
+    try {
+      const currentTenant = this.tenantService.currentTenant();
+      if (!currentTenant) {
+        throw new Error('No tenant context available');
+      }
+
+      const newMessage = {
+        ...messageData,
+        tenantId: currentTenant.id,
+        status: 'new' as const,
+        createdAt: Timestamp.now(),
+        source,
+      };
+
+      const docRef = await addDoc(this.messagesCollection, newMessage);
+      return docRef.id;
+    } catch (error) {
+      console.error('Error creating contact message:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get messages with response time data (for analytics)
+   */
+  async getMessagesWithResponseMetrics(): Promise<ContactMessage[]> {
+    try {
+      const currentTenant = this.tenantService.currentTenant();
+      if (!currentTenant) {
+        throw new Error('No tenant context available');
+      }
+
+      const q = query(
+        this.messagesCollection,
+        where('tenantId', '==', currentTenant.id),
+        orderBy('createdAt', 'desc')
+      );
+      const querySnapshot = await getDocs(q);
+
+      return querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      } as ContactMessage));
+    } catch (error) {
+      console.error('Error fetching messages with metrics:', error);
+      throw error;
     }
   }
 }

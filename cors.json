@@ -1,8 +1,15 @@
 [
   {
-    "origin": ["http://localhost:4200", "http://localhost:4000", "https://*.recreatestudio.com"],
-    "method": ["GET", "POST", "PUT", "DELETE", "HEAD"],
+    "origin": [
+      "http://localhost:4200",
+      "http://localhost:4000",
+      "https://recreatestudio.com",
+      "https://*.recreatestudio.com",
+      "https://photodeck.us",
+      "https://*.photodeck.us"
+    ],
+    "method": ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
     "maxAgeSeconds": 3600,
-    "responseHeader": ["Content-Type", "Authorization", "Content-Length", "User-Agent", "X-Requested-With"]
+    "responseHeader": ["Content-Type", "Authorization", "Content-Length", "User-Agent", "X-Requested-With", "Content-Disposition", "Accept-Ranges", "Range"]
   }
 ]

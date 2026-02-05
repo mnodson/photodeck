@@ -1,0 +1,172 @@
+<app-admin-subnav></app-admin-subnav>
+<div class="analytics-page">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-content">
+      <h1 class="page-title">Analytics</h1>
+      <p class="page-subtitle">Track your business performance and insights</p>
+    </div>
+
+    <div class="date-range-selector">
+      <button
+        class="date-range-btn"
+        [class.active]="selectedDateRange() === 'week'"
+        (click)="setDateRange('week')">
+        Last 7 Days
+      </button>
+      <button
+        class="date-range-btn"
+        [class.active]="selectedDateRange() === 'month'"
+        (click)="setDateRange('month')">
+        Last 30 Days
+      </button>
+      <button
+        class="date-range-btn"
+        [class.active]="selectedDateRange() === 'quarter'"
+        (click)="setDateRange('quarter')">
+        Last 90 Days
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  @if (loading()) {
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p>Loading analytics...</p>
+    </div>
+  }
+
+  @if (!loading() && metrics()) {
+    <!-- Top Section: Usage Card + KPI Cards -->
+    <div class="top-section">
+      <div class="usage-section">
+        <app-usage-summary-card />
+      </div>
+
+      <div class="metrics-grid">
+        @for (card of metricCards(); track card.title) {
+          <div class="metric-card">
+            @if (card.icon) {
+              <div class="metric-icon">
+                @switch (card.icon) {
+                  @case ('mail') {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                      <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                  }
+                  @case ('eye') {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                  }
+                  @case ('image') {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                      <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                  }
+                  @case ('tag') {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                      <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                    </svg>
+                  }
+                }
+              </div>
+            }
+            <div class="metric-content">
+              <h3 class="metric-title">{{ card.title }}</h3>
+              <div class="metric-value">{{ card.value }}</div>
+              @if (card.change !== undefined && card.trend) {
+                <div class="metric-change" [class]="getTrendClass(card.trend)">
+                  <span class="trend-icon">{{ getTrendIcon(card.trend) }}</span>
+                  <span>{{ formatChange(card.change) }}</span>
+                  @if (card.changeLabel) {
+                    <span class="change-label">{{ card.changeLabel }}</span>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="charts-section">
+      <div class="chart-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">Inquiries Over Time</h3>
+          <div class="chart-container">
+            <canvas #inquiriesChart></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <h3 class="chart-title">Inquiry Types</h3>
+          <div class="chart-container">
+            @if (metrics()?.inquiriesByType && metrics()!.inquiriesByType.length > 0) {
+              <canvas #inquiryTypeChart></canvas>
+            } @else {
+              <div class="empty-chart-state">
+                <p>No inquiry data available for the selected date range</p>
+                <small>Try selecting a different date range or check back after receiving inquiries</small>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upgrade Prompt for Pro Features -->
+    @if (!hasAnalyticsPro()) {
+      <div class="pro-upgrade-banner">
+        <div class="banner-content">
+          <div class="banner-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+              <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+            </svg>
+          </div>
+          <div class="banner-text">
+            <h3>Unlock Analytics Pro</h3>
+            <p>Get deeper insights with lead tracking, gallery engagement metrics, funnel analysis, and more.</p>
+          </div>
+          <button class="upgrade-btn" (click)="navigateToAnalyticsPro()">
+            View Pro Features
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="pro-link-banner">
+        <div class="banner-content">
+          <div class="banner-icon pro">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+              <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+            </svg>
+          </div>
+          <div class="banner-text">
+            <h3>Analytics Pro</h3>
+            <p>Access your advanced analytics with lead insights, gallery engagement, and conversion funnels.</p>
+          </div>
+          <button class="pro-btn" (click)="navigateToAnalyticsPro()">
+            Open Analytics Pro
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+    }
+  }
+</div>

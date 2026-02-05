@@ -1,24 +1,61 @@
 import { Component, OnInit, OnDestroy, signal, computed, inject, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { Chart, ChartConfiguration, registerables } from 'chart.js';
 import { DashboardAnalyticsService, DateRange, DashboardMetrics, MetricCard } from '../../services/dashboard-analytics.service';
-import { Subscription } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { AdminSubnavComponent } from '../../components/admin-subnav.component';
+import { UsageSummaryCardComponent } from '../../components/usage-summary-card.component';
+import { TenantService } from '../../services/tenant.service';
+import { TIER_FEATURES } from '../../models/tenant.model';
+import {
+  HeatmapConfig,
+  InquirySource,
+  ResponseMetrics,
+  GalleryBehavior,
+  FunnelData,
+  DemographicBreakdown,
+  MoMComparison,
+  AnalyticsProTab
+} from '../../models/analytics-pro.model';
+import {
+  InquiryHeatmapComponent,
+  ResponseTimeMetricsComponent,
+  FunnelChartComponent,
+  DemographicsBreakdownComponent,
+  UpgradePromptComponent
+} from '../../components/analytics';
 
 // Register Chart.js components
 Chart.register(...registerables);
 
 @Component({
   selector: 'app-analytics-dashboard',
-  standalone: true,
-  imports: [CommonModule, AdminSubnavComponent],
+  imports: [
+    CommonModule,
+    AdminSubnavComponent,
+    UsageSummaryCardComponent,
+    InquiryHeatmapComponent,
+    ResponseTimeMetricsComponent,
+    FunnelChartComponent,
+    DemographicsBreakdownComponent,
+    UpgradePromptComponent
+  ],
   templateUrl: './analytics-dashboard.component.html',
   styleUrl: './analytics-dashboard.component.scss'
 })
 export class AnalyticsDashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   private analyticsService = inject(DashboardAnalyticsService);
+  private tenantService = inject(TenantService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+
+  // Check if user has Analytics Pro access
+  hasAnalyticsPro = computed(() => {
+    const tenant = this.tenantService.currentTenant();
+    if (!tenant) return false;
+    return TIER_FEATURES[tenant.subscriptionTier]?.analyticsPro ?? false;
+  });
 
   @ViewChild('inquiriesChart', { static: false }) inquiriesChartRef!: ElementRef<HTMLCanvasElement>;
   @ViewChild('inquiryTypeChart', { static: false }) inquiryTypeChartRef!: ElementRef<HTMLCanvasElement>;
@@ -42,10 +79,54 @@ export class AnalyticsDashboardComponent implements OnInit, OnDestroy, AfterView
   });
 
   loading = signal(true);
-  selectedTab = signal<'overview' | 'inquiries' | 'galleries' | 'promotions'>('overview');
+  selectedTab = signal<AnalyticsProTab>('overview');
+
+  // Analytics Pro data signals
+  heatmapData = signal<HeatmapConfig>({ data: [], maxCount: 0, totalCount: 0 });
+  inquirySources = signal<InquirySource[]>([]);
+  responseMetrics = signal<ResponseMetrics>({
+    averageResponseMinutes: 0,
+    medianResponseMinutes: 0,
+    responsesWithin1Hour: 0,
+    responsesWithin1HourPercent: 0,
+    responsesWithin24Hours: 0,
+    responsesWithin24HoursPercent: 0,
+    totalResponded: 0,
+    totalMessages: 0
+  });
+  galleryBehavior = signal<GalleryBehavior[]>([]);
+  funnelData = signal<FunnelData>({
+    stages: [],
+    overallConversionRate: 0,
+    totalEntries: 0,
+    totalConversions: 0,
+    dateRange: { start: new Date(), end: new Date(), label: '' }
+  });
+  demographics = signal<DemographicBreakdown>({
+    byDevice: [],
+    byBrowser: [],
+    byLocation: [],
+    byReferrer: [],
+    totalEvents: 0
+  });
+  momComparison = signal<MoMComparison | null>(null);
+  proDataLoading = signal(false);
 
   ngOnInit(): void {
+    // Check for tab query parameter on init only
+    const params = this.route.snapshot.queryParams;
+    const tab = params['tab'] as AnalyticsProTab;
+    if (tab && ['overview', 'lead-insights', 'gallery-insights', 'promotions', 'funnel'].includes(tab)) {
+      this.selectedTab.set(tab);
+    }
+
     this.loadMetrics();
+
+    // Load Pro data if on a Pro tab and user has access
+    const currentTab = this.selectedTab();
+    if (currentTab !== 'overview' && this.hasAnalyticsPro()) {
+      this.loadProData();
+    }
   }
 
   ngAfterViewInit(): void {
@@ -80,13 +161,70 @@ export class AnalyticsDashboardComponent implements OnInit, OnDestroy, AfterView
   setDateRange(range: 'week' | 'month' | 'quarter'): void {
     this.selectedDateRange.set(range);
     this.loadMetrics();
+    // Reload Pro data if user has access
+    if (this.hasAnalyticsPro()) {
+      this.loadProData();
+    }
   }
 
-  setTab(tab: 'overview' | 'inquiries' | 'galleries' | 'promotions'): void {
+  setTab(tab: AnalyticsProTab): void {
+    // Skip if already on this tab
+    if (this.selectedTab() === tab) return;
+
     this.selectedTab.set(tab);
+
+    // Update URL query param so nav can track active state (replaceUrl to avoid history spam)
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+
+    // Load Pro data when switching to Pro tabs
+    if (this.hasAnalyticsPro() && tab !== 'overview') {
+      this.loadProData();
+    }
+
     // Reinitialize charts after tab change to ensure they render
     // Increased timeout to ensure ViewChild references are updated
     setTimeout(() => this.initializeCharts(), 250);
+  }
+
+  /**
+   * Load Analytics Pro data
+   */
+  loadProData(): void {
+    if (!this.hasAnalyticsPro()) return;
+
+    this.proDataLoading.set(true);
+    const dateRange = this.dateRange();
+
+    // Load all Pro data in parallel
+    forkJoin({
+      heatmap: this.analyticsService.getInquiryHeatmapData(dateRange),
+      sources: this.analyticsService.getInquirySourceBreakdown(dateRange),
+      response: this.analyticsService.getResponseTimeMetrics(dateRange),
+      behavior: this.analyticsService.getGalleryBehaviorMetrics(dateRange),
+      funnel: this.analyticsService.getFunnelMetrics(dateRange),
+      demographics: this.analyticsService.getDemographicsBreakdown(dateRange),
+      mom: this.analyticsService.getMonthOverMonthComparison(),
+    }).subscribe({
+      next: (data) => {
+        this.heatmapData.set(data.heatmap);
+        this.inquirySources.set(data.sources);
+        this.responseMetrics.set(data.response);
+        this.galleryBehavior.set(data.behavior);
+        this.funnelData.set(data.funnel);
+        this.demographics.set(data.demographics);
+        this.momComparison.set(data.mom);
+        this.proDataLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Error loading Pro analytics data:', error);
+        this.proDataLoading.set(false);
+      }
+    });
   }
 
   private initializeCharts(): void {
@@ -97,15 +235,15 @@ export class AnalyticsDashboardComponent implements OnInit, OnDestroy, AfterView
     // Only create charts that are currently visible based on selected tab
     const currentTab = this.selectedTab();
 
-    if (currentTab === 'overview' || currentTab === 'inquiries') {
+    if (currentTab === 'overview' || currentTab === 'lead-insights') {
       this.createInquiriesOverTimeChart(m);
     }
 
-    if (currentTab === 'overview' || currentTab === 'inquiries') {
+    if (currentTab === 'overview' || currentTab === 'lead-insights') {
       this.createInquiryTypeChart(m);
     }
 
-    if (currentTab === 'inquiries') {
+    if (currentTab === 'lead-insights') {
       this.createPackageInterestChart(m);
     }
   }
@@ -368,5 +506,28 @@ export class AnalyticsDashboardComponent implements OnInit, OnDestroy, AfterView
 
   private isElementVisible(element: HTMLElement): boolean {
     return element.offsetParent !== null;
+  }
+
+  /**
+   * Format duration in seconds to human-readable string
+   */
+  formatDuration(seconds: number): string {
+    if (seconds === 0) return '-';
+
+    if (seconds < 60) {
+      return `${seconds}s`;
+    }
+
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+
+    if (minutes < 60) {
+      return remainingSeconds > 0 ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
+    }
+
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+
+    return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`;
   }
 }

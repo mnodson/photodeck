@@ -2,7 +2,7 @@
   <app-navigation></app-navigation>
   <app-promotional-banner></app-promotional-banner>
 }
-<div class="route-container" [@routeAnimations]="outlet.isActivated ? outlet.activatedRoute : null">
+<div class="route-container" [class.admin-page]="isAdminPage()" [@routeAnimations]="outlet.isActivated ? outlet.activatedRoute : null">
   <router-outlet #outlet="outlet" />
 </div>
 @if (showNavigation()) {

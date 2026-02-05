@@ -19,6 +19,7 @@ import {
 } from '@angular/fire/firestore';
 import { Router } from '@angular/router';
 import { TenantService } from './tenant.service';
+import { ThemeService } from './theme.service';
 import { UserRole, UserProfile } from '../models/tenant.model';
 
 @Injectable({
@@ -31,6 +32,7 @@ export class AuthService {
 
   private firestore = inject(Firestore);
   private tenantService = inject(TenantService);
+  private themeService = inject(ThemeService);
   private googleProvider = new GoogleAuthProvider();
 
   constructor(
@@ -41,20 +43,24 @@ export class AuthService {
     onAuthStateChanged(this.auth, async (user) => {
       if (user) {
         try {
-          // Load user profile and check authorization
+          // Load user profile
           const profile = await this.loadUserProfile(user);
 
-          if (!this.isAuthorizedForCurrentTenant(profile)) {
-            console.warn('User logged in to wrong tenant context:', user.email);
+          // If tenant admin, ensure their tenant is loaded
+          if (profile.role === UserRole.TENANT_ADMIN && profile.tenantId) {
+            const currentTenant = this.tenantService.currentTenant();
 
-            // If tenant admin logged in to wrong tenant, redirect them to their tenant
-            if (profile.role === UserRole.TENANT_ADMIN && profile.tenantId) {
-              await this.redirectToUserTenant(profile);
-              return;
+            // Load user's tenant if not already loaded or on platform context
+            if (!currentTenant || currentTenant.id === 'platform' || currentTenant.id !== profile.tenantId) {
+              console.log('Loading tenant for authenticated user:', profile.tenantId);
+              await this.loadUserTenant(profile.tenantId);
             }
-
-            // Otherwise sign them out
-            console.warn('Unauthorized access attempt:', user.email);
+          } else if (profile.role === UserRole.SUPER_ADMIN) {
+            // Super admin can access any tenant - just wait for tenant to load
+            await this.waitForTenant();
+          } else {
+            // Unknown role - sign out
+            console.warn('Unknown user role:', user.email);
             await this.signOut();
             this.loading.set(false);
             return;
@@ -74,6 +80,33 @@ export class AuthService {
     });
   }
 
+  /**
+   * Wait for tenant service to finish loading
+   */
+  private async waitForTenant(): Promise<void> {
+    let attempts = 0;
+    while (this.tenantService.loading() && attempts < 100) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      attempts++;
+    }
+  }
+
+  /**
+   * Load tenant by ID for authenticated user
+   * Sets it in TenantService and caches in localStorage
+   */
+  private async loadUserTenant(tenantId: string): Promise<void> {
+    // Use TenantService's proper loading method to get the full tenant with all fields
+    const tenant = await this.tenantService.loadAndSetTenantById(tenantId);
+
+    if (!tenant) {
+      throw new Error('User tenant not found or inactive');
+    }
+
+    // Load theme for tenant
+    await this.themeService.loadThemeForTenant(tenantId);
+  }
+
   async signInWithGoogle(): Promise<void> {
     try {
       const result = await signInWithPopup(this.auth, this.googleProvider);
@@ -91,8 +124,11 @@ export class AuthService {
 
   async signOut(): Promise<void> {
     try {
+      // Clear cached tenant and theme to prevent next user from inheriting them
+      this.tenantService.clearTenant();
+      this.themeService.clearTheme();
       await signOut(this.auth);
-      this.router.navigate(['/']);
+      this.router.navigate(['/login']);
     } catch (error: any) {
       console.error('Sign out error:', error);
       throw new Error(error.message || 'Failed to sign out');
@@ -242,28 +278,29 @@ export class AuthService {
     try {
       if (!profile.tenantId) return;
 
-      // Fetch the tenant to get its slug
-      const tenantDoc = await getDoc(doc(this.firestore, 'tenants', profile.tenantId));
-      if (!tenantDoc.exists()) {
-        console.error('Tenant not found:', profile.tenantId);
-        await this.signOut();
-        return;
-      }
-
-      const tenant = tenantDoc.data();
-      const slug = tenant['slug'];
-
       // Check if we're on localhost/development
       const hostname = window.location.hostname;
       if (hostname.includes('localhost') || hostname.includes('127.0.0.1')) {
-        // Redirect to localhost with tenant parameter
+        // Store tenant ID in localStorage and navigate to clean URL
+        // This ensures no query params interfere with tenant resolution
+        localStorage.setItem('tenantId', profile.tenantId);
         const port = window.location.port ? `:${window.location.port}` : '';
         const protocol = window.location.protocol;
-        window.location.href = `${protocol}//${hostname}${port}/?tenant=${slug}`;
+        window.location.href = `${protocol}//${hostname}${port}/`;
       } else {
         // Production: redirect to subdomain
+        // Fetch the tenant to get its slug for subdomain
+        const tenantDoc = await getDoc(doc(this.firestore, 'tenants', profile.tenantId));
+        if (!tenantDoc.exists()) {
+          console.error('Tenant not found:', profile.tenantId);
+          await this.signOut();
+          return;
+        }
+
+        const tenant = tenantDoc.data();
+        const slug = tenant['slug'];
         const baseDomain = this.getBaseDomain(hostname);
-        window.location.href = `https://${slug}.${baseDomain}/gallery-admin`;
+        window.location.href = `https://${slug}.${baseDomain}/analytics-dashboard`;
       }
     } catch (error) {
       console.error('Error redirecting to user tenant:', error);

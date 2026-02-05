@@ -26,6 +26,7 @@ import {
   validatePageExport
 } from '../models/page-layout.model';
 import { TenantService } from './tenant.service';
+import { TenantUsageService } from './tenant-usage.service';
 
 /**
  * Service for managing page layouts and content blocks
@@ -36,6 +37,7 @@ import { TenantService } from './tenant.service';
 export class PageLayoutService {
   private firestore = inject(Firestore);
   private tenantService = inject(TenantService);
+  private usageService = inject(TenantUsageService);
   private readonly COLLECTION_NAME = 'page-layouts';
 
   /**
@@ -244,6 +246,14 @@ export class PageLayoutService {
       // Use the timestamps from pageLayout (already set with new Date())
       // Don't use serverTimestamp() to avoid permission issues on immediate read
       const docRef = await addDoc(collection(this.firestore, this.COLLECTION_NAME), pageLayout);
+
+      // Update pages count for custom pages only
+      if (pageLayout.pageType === 'custom') {
+        this.usageService.incrementPages(tenantId).catch(err => {
+          console.error('Failed to update pages count:', err);
+        });
+      }
+
       return docRef.id;
     } catch (error) {
       console.error('Error creating page:', error);
@@ -276,7 +286,7 @@ export class PageLayoutService {
       const data = {
         ...pageLayout,
         status: 'draft',
-        version: pageLayout.version + 1,
+        // Version only increments on publish, not on draft saves
         updatedAt: serverTimestamp(),
         lastModifiedBy: this.tenantService.currentTenant()?.ownerEmail
       };
@@ -319,9 +329,13 @@ export class PageLayoutService {
       const draftBlocks = docSnap.data()['draftBlocks'];
       const currentBlocks = docSnap.data()['blocks'];
 
+      // Increment version on publish
+      const newVersion = currentVersion + 1;
+
       const updateData: any = {
         status: 'published',
-        publishedVersion: currentVersion,
+        version: newVersion,
+        publishedVersion: newVersion,
         publishedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         hasDraftChanges: false
@@ -339,6 +353,55 @@ export class PageLayoutService {
       await updateDoc(docRef, updateData);
     } catch (error) {
       console.error('Error publishing page:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Revert draft changes to published version
+   * Discards draftBlocks and returns to the published blocks
+   * @param pageLayoutId Page layout ID to revert
+   */
+  revertToPublished(pageLayoutId: string): Observable<ContentBlock[]> {
+    return from(this.revertToPublishedAsync(pageLayoutId));
+  }
+
+  private async revertToPublishedAsync(pageLayoutId: string): Promise<ContentBlock[]> {
+    const tenantId = this.tenantService.getCurrentTenantId();
+    if (!tenantId) {
+      throw new Error('No tenant context available');
+    }
+
+    try {
+      const docRef = doc(this.firestore, this.COLLECTION_NAME, pageLayoutId);
+      const docSnap = await getDoc(docRef);
+
+      if (!docSnap.exists()) {
+        throw new Error('Page layout not found');
+      }
+
+      // Verify tenant access
+      if (docSnap.data()['tenantId'] !== tenantId) {
+        throw new Error('Unauthorized access to page layout');
+      }
+
+      const currentStatus = docSnap.data()['status'];
+      if (currentStatus !== 'published') {
+        throw new Error('Can only revert published pages with draft changes');
+      }
+
+      const publishedBlocks = docSnap.data()['blocks'] || [];
+
+      // Clear draft blocks and reset hasDraftChanges flag
+      await updateDoc(docRef, {
+        draftBlocks: [],
+        hasDraftChanges: false,
+        updatedAt: serverTimestamp()
+      });
+
+      return publishedBlocks;
+    } catch (error) {
+      console.error('Error reverting to published:', error);
       throw error;
     }
   }
@@ -503,10 +566,19 @@ export class PageLayoutService {
         throw new Error('Cannot delete core pages');
       }
 
+      const isCustomPage = docSnap.data()['pageType'] === 'custom';
+
       await updateDoc(docRef, {
         isActive: false,
         updatedAt: serverTimestamp()
       });
+
+      // Update pages count for custom pages only
+      if (isCustomPage) {
+        this.usageService.decrementPages(tenantId).catch(err => {
+          console.error('Failed to update pages count:', err);
+        });
+      }
     } catch (error) {
       console.error('Error deleting page:', error);
       throw error;

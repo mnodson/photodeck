@@ -10,14 +10,15 @@ import { FormsModule } from '@angular/forms';
   selector: 'app-color-picker-alpha',
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="color-picker-alpha">
-      <label class="picker-label">{{ label() }}</label>
+    <div class="color-picker-alpha" [class.has-label]="label()">
+      @if (label()) {
+        <label class="picker-label">{{ label() }}</label>
+      }
 
-      <div class="picker-controls">
+      <div class="picker-row">
         <!-- Color Swatch Preview -->
         <div
           class="color-swatch"
-          [style.background-color]="currentColor()"
           (click)="openColorPicker()">
           <div class="transparency-grid"></div>
           <div class="color-fill" [style.background-color]="currentColor()"></div>
@@ -42,30 +43,6 @@ import { FormsModule } from '@angular/forms';
             (input)="onAlphaInput($event)">
           <span class="alpha-value">{{ alphaPercent() }}%</span>
         </div>
-
-        <!-- Text Input -->
-        <input
-          type="text"
-          class="color-text-input"
-          [value]="currentColor()"
-          (change)="onTextInput($event)"
-          (blur)="onTextInput($event)"
-          placeholder="rgba(0,0,0,1)">
-
-        <!-- Clear Button -->
-        @if (clearable()) {
-          <button
-            type="button"
-            class="btn-clear"
-            (click)="clearColor()"
-            [disabled]="!value()"
-            title="Clear color">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        }
       </div>
 
       @if (helpText()) {
@@ -77,34 +54,37 @@ import { FormsModule } from '@angular/forms';
     .color-picker-alpha {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: 0.35rem;
+
+      &.has-label {
+        gap: 0.5rem;
+      }
     }
 
     .picker-label {
-      color: var(--light-purple);
-      font-size: 0.9rem;
+      color: var(--light-purple, #e6d7ff);
+      font-size: 0.8rem;
       font-weight: 500;
     }
 
-    .picker-controls {
+    .picker-row {
       display: flex;
       align-items: center;
       gap: 0.75rem;
-      flex-wrap: wrap;
     }
 
     .color-swatch {
       position: relative;
-      width: 40px;
-      height: 40px;
-      border-radius: 6px;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
       cursor: pointer;
       border: 2px solid rgba(192, 132, 252, 0.3);
       overflow: hidden;
       flex-shrink: 0;
 
       &:hover {
-        border-color: var(--primary-purple);
+        border-color: var(--primary-purple, #c084fc);
       }
 
       .transparency-grid {
@@ -136,7 +116,6 @@ import { FormsModule } from '@angular/forms';
       align-items: center;
       gap: 0.5rem;
       flex: 1;
-      min-width: 120px;
 
       .alpha-slider {
         flex: 1;
@@ -153,8 +132,8 @@ import { FormsModule } from '@angular/forms';
         &::-webkit-slider-thumb {
           -webkit-appearance: none;
           appearance: none;
-          width: 16px;
-          height: 16px;
+          width: 14px;
+          height: 14px;
           background: var(--light-purple, #c084fc);
           border-radius: 50%;
           cursor: pointer;
@@ -162,8 +141,8 @@ import { FormsModule } from '@angular/forms';
         }
 
         &::-moz-range-thumb {
-          width: 16px;
-          height: 16px;
+          width: 14px;
+          height: 14px;
           background: var(--light-purple, #c084fc);
           border-radius: 50%;
           cursor: pointer;
@@ -172,65 +151,17 @@ import { FormsModule } from '@angular/forms';
       }
 
       .alpha-value {
-        color: var(--text-muted);
-        font-size: 0.8rem;
-        min-width: 35px;
+        color: var(--text-muted, #b8a9d1);
+        font-size: 0.75rem;
+        min-width: 32px;
         text-align: right;
       }
     }
 
-    .color-text-input {
-      flex: 1;
-      min-width: 120px;
-      padding: 0.5rem 0.75rem;
-      background: rgba(15, 10, 25, 0.6);
-      border: 1px solid rgba(192, 132, 252, 0.3);
-      border-radius: 6px;
-      color: var(--light-purple);
-      font-size: 0.8rem;
-      font-family: monospace;
-
-      &:focus {
-        outline: none;
-        border-color: var(--primary-purple);
-        background: rgba(15, 10, 25, 0.8);
-      }
-
-      &::placeholder {
-        color: var(--text-muted);
-      }
-    }
-
-    .btn-clear {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 32px;
-      height: 32px;
-      padding: 0;
-      background: rgba(239, 68, 68, 0.1);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      border-radius: 6px;
-      color: #ef4444;
-      cursor: pointer;
-      transition: all 0.2s;
-      flex-shrink: 0;
-
-      &:hover:not(:disabled) {
-        background: rgba(239, 68, 68, 0.2);
-        border-color: #ef4444;
-      }
-
-      &:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-      }
-    }
-
     .help-text {
-      color: var(--text-muted);
-      font-size: 0.75rem;
-      line-height: 1.4;
+      color: var(--text-muted, #b8a9d1);
+      font-size: 0.7rem;
+      line-height: 1.3;
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush

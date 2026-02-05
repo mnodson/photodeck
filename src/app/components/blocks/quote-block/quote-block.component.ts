@@ -49,7 +49,7 @@ import { ContentBlock, QuoteBlockConfig } from '../../../models/page-layout.mode
     }
 
     .quote-icon {
-      color: var(--primary-purple);
+      color: var(--primary-color, var(--primary-purple));
       opacity: 0.3;
       margin-bottom: 1rem;
     }
@@ -58,7 +58,7 @@ import { ContentBlock, QuoteBlockConfig } from '../../../models/page-layout.mode
       font-size: 1.5rem;
       font-weight: 300;
       line-height: 1.6;
-      color: var(--light-purple);
+      color: var(--page-heading-color, var(--light-purple));
       margin: 0 0 1.5rem 0;
       font-style: italic;
     }
@@ -75,7 +75,7 @@ import { ContentBlock, QuoteBlockConfig } from '../../../models/page-layout.mode
       height: 60px;
       border-radius: 50%;
       object-fit: cover;
-      border: 2px solid rgba(192, 132, 252, 0.3);
+      border: 2px solid color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
     }
 
     .author-info {
@@ -87,12 +87,12 @@ import { ContentBlock, QuoteBlockConfig } from '../../../models/page-layout.mode
     .author-name {
       font-size: 1.1rem;
       font-weight: 500;
-      color: var(--light-purple);
+      color: var(--page-heading-color, var(--light-purple));
     }
 
     .author-title {
       font-size: 0.95rem;
-      color: var(--text-muted);
+      color: var(--page-text-color, var(--text-muted));
     }
 
     // Alignment styles
@@ -135,14 +135,14 @@ import { ContentBlock, QuoteBlockConfig } from '../../../models/page-layout.mode
 
     // Style variants
     .style-bordered .quote-content {
-      border-left: 4px solid var(--primary-purple);
+      border-left: 4px solid var(--primary-color, var(--primary-purple));
       padding-left: 2rem;
     }
 
     .style-highlighted .quote-content {
-      background: rgba(192, 132, 252, 0.05);
-      border: 1px solid rgba(192, 132, 252, 0.2);
-      border-radius: 12px;
+      background: color-mix(in srgb, var(--primary-color, #c084fc) 5%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary-color, #c084fc) 20%, transparent);
+      border-radius: var(--page-border-radius, 12px);
       padding: 2rem;
     }
 

@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { TenantService } from '../services/tenant.service';
 import { AuthService } from '../services/auth.service';
+import { TIER_FEATURES } from '../models/tenant.model';
 
 /**
  * Guard that ensures the tenant has an active subscription.
@@ -54,6 +55,44 @@ export const billingAccessGuard: CanActivateFn = () => {
 
   if (!authService.isAuthenticated()) {
     router.navigate(['/login']);
+    return false;
+  }
+
+  return true;
+};
+
+/**
+ * Guard that ensures the tenant has a Premium or Enterprise subscription.
+ * Redirects to /billing if the tenant doesn't have premium features.
+ *
+ * Use this for routes that require premium features like:
+ * - Analytics Pro
+ * - Promotions
+ */
+export const premiumGuard: CanActivateFn = async () => {
+  const tenantService = inject(TenantService);
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  // Only apply to authenticated users
+  if (!authService.isAuthenticated()) {
+    return true; // Let auth guard handle unauthenticated users
+  }
+
+  const tenant = tenantService.currentTenant();
+
+  if (!tenant) {
+    // No tenant yet, allow navigation (tenant resolution might be in progress)
+    return true;
+  }
+
+  // Check if tenant has premium features
+  const tierFeatures = TIER_FEATURES[tenant.subscriptionTier];
+  const hasPremiumFeatures = tierFeatures?.analyticsPro || tierFeatures?.promotionsEnabled;
+
+  if (!hasPremiumFeatures) {
+    // Redirect to billing page with upgrade prompt
+    router.navigate(['/billing'], { queryParams: { upgrade: 'premium' } });
     return false;
   }
 

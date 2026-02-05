@@ -4,7 +4,8 @@ import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } 
 import { ActivatedRoute, Router } from '@angular/router';
 import { AnalyticsService } from '../../services/analytics.service';
 import { HttpClient } from '@angular/common/http';
-import { ContactMessageService } from '../../services/contact-message.service';
+import { ContactMessageService, InquirySource } from '../../services/contact-message.service';
+import { TenantService } from '../../services/tenant.service';
 
 @Component({
   selector: 'app-contact',
@@ -22,6 +23,7 @@ export class ContactComponent implements OnInit {
   inquiryType = signal<string>('');
   packageName = signal<string>('');
   packageCategory = signal<string>('');
+  inquirySource = signal<InquirySource>('contact_page');
 
   constructor(
     private fb: FormBuilder,
@@ -29,7 +31,8 @@ export class ContactComponent implements OnInit {
     public router: Router,
     private analytics: AnalyticsService,
     private http: HttpClient,
-    private contactMessageService: ContactMessageService
+    private contactMessageService: ContactMessageService,
+    private tenantService: TenantService
   ) {}
 
   ngOnInit() {
@@ -40,6 +43,18 @@ export class ContactComponent implements OnInit {
       this.inquiryType.set(params['type'] || 'general');
       this.packageName.set(params['package'] || '');
       this.packageCategory.set(params['category'] || '');
+
+      // Determine inquiry source from query params
+      const source = params['source'];
+      if (source === 'gallery') {
+        this.inquirySource.set('gallery_cta');
+      } else if (source === 'promo') {
+        this.inquirySource.set('promo_banner');
+      } else if (params['package']) {
+        this.inquirySource.set('package_page');
+      } else {
+        this.inquirySource.set('contact_page');
+      }
     });
 
     // Initialize form
@@ -93,9 +108,10 @@ export class ContactComponent implements OnInit {
 
     try {
       const formData = this.contactForm.value;
+      const source = this.inquirySource();
 
-      // Save to Firestore
-      await this.contactMessageService.createMessage({
+      // Save to Firestore with source tracking
+      await this.contactMessageService.createMessageWithSource({
         name: formData.name,
         email: formData.email,
         phone: formData.phone || '',
@@ -104,7 +120,18 @@ export class ContactComponent implements OnInit {
         message: formData.message,
         preferredContact: formData.preferredContact,
         sessionDate: formData.sessionDate || ''
-      });
+      }, source);
+
+      // Track inquiry submission for Analytics Pro
+      const tenant = this.tenantService.currentTenant();
+      if (tenant) {
+        this.analytics.trackInquirySubmit(
+          formData.inquiryType,
+          source,
+          tenant.id,
+          formData.packageInterest
+        );
+      }
 
       // Send email notification
       this.http.post('https://www.form-to-email.com/api/s/Od52yxz5BRTI', formData, {

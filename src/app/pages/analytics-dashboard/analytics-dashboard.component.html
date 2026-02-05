@@ -3,31 +3,38 @@
   <!-- Header -->
   <div class="dashboard-header">
     <div class="header-content">
-      <h1 class="dashboard-title">Analytics Dashboard</h1>
+      <h1 class="dashboard-title">
+        Analytics Dashboard
+        @if (hasAnalyticsPro()) {
+          <span class="pro-badge">Pro</span>
+        }
+      </h1>
       <p class="dashboard-subtitle">Track your business performance and insights</p>
     </div>
 
-    <!-- Date Range Selector -->
-    <div class="date-range-selector">
-      <button
-        class="date-range-btn"
-        [class.active]="selectedDateRange() === 'week'"
-        (click)="setDateRange('week')">
-        Last 7 Days
-      </button>
-      <button
-        class="date-range-btn"
-        [class.active]="selectedDateRange() === 'month'"
-        (click)="setDateRange('month')">
-        Last 30 Days
-      </button>
-      <button
-        class="date-range-btn"
-        [class.active]="selectedDateRange() === 'quarter'"
-        (click)="setDateRange('quarter')">
-        Last 90 Days
-      </button>
-    </div>
+    <!-- Date Range Selector (Pro feature) -->
+    @if (hasAnalyticsPro()) {
+      <div class="date-range-selector">
+        <button
+          class="date-range-btn"
+          [class.active]="selectedDateRange() === 'week'"
+          (click)="setDateRange('week')">
+          Last 7 Days
+        </button>
+        <button
+          class="date-range-btn"
+          [class.active]="selectedDateRange() === 'month'"
+          (click)="setDateRange('month')">
+          Last 30 Days
+        </button>
+        <button
+          class="date-range-btn"
+          [class.active]="selectedDateRange() === 'quarter'"
+          (click)="setDateRange('quarter')">
+          Last 90 Days
+        </button>
+      </div>
+    }
   </div>
 
   <!-- Loading State -->
@@ -38,58 +45,65 @@
     </div>
   }
 
-  <!-- Dashboard Content -->
+  <!-- Top Section: Usage Card (left) + KPI Cards (right 2x2) -->
   @if (!loading() && metrics()) {
-    <!-- Metric Cards -->
-    <div class="metrics-grid">
-      @for (card of metricCards(); track card.title) {
-        <div class="metric-card">
-          @if (card.icon) {
-            <div class="metric-icon">
-              @switch (card.icon) {
-                @case ('mail') {
-                  <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                    <polyline points="22,6 12,13 2,6"></polyline>
-                  </svg>
-                }
-                @case ('eye') {
-                  <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                    <circle cx="12" cy="12" r="3"></circle>
-                  </svg>
-                }
-                @case ('image') {
-                  <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                    <polyline points="21 15 16 10 5 21"></polyline>
-                  </svg>
-                }
-                @case ('tag') {
-                  <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
-                    <line x1="7" y1="7" x2="7.01" y2="7"></line>
-                  </svg>
-                }
-              }
-            </div>
-          }
-          <div class="metric-content">
-            <h3 class="metric-title">{{ card.title }}</h3>
-            <div class="metric-value">{{ card.value }}</div>
-            @if (card.change !== undefined && card.trend) {
-              <div class="metric-change" [class]="getTrendClass(card.trend)">
-                <span class="trend-icon">{{ getTrendIcon(card.trend) }}</span>
-                <span>{{ formatChange(card.change) }}</span>
-                @if (card.changeLabel) {
-                  <span class="change-label">{{ card.changeLabel }}</span>
+    <div class="top-section">
+      <!-- Resource Usage Card - Left Side -->
+      <div class="usage-section">
+        <app-usage-summary-card />
+      </div>
+
+      <!-- Metric Cards - Right Side 2x2 Grid -->
+      <div class="metrics-grid">
+        @for (card of metricCards(); track card.title) {
+          <div class="metric-card">
+            @if (card.icon) {
+              <div class="metric-icon">
+                @switch (card.icon) {
+                  @case ('mail') {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                      <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                  }
+                  @case ('eye') {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                  }
+                  @case ('image') {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                      <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                  }
+                  @case ('tag') {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                      <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                    </svg>
+                  }
                 }
               </div>
             }
+            <div class="metric-content">
+              <h3 class="metric-title">{{ card.title }}</h3>
+              <div class="metric-value">{{ card.value }}</div>
+              @if (card.change !== undefined && card.trend) {
+                <div class="metric-change" [class]="getTrendClass(card.trend)">
+                  <span class="trend-icon">{{ getTrendIcon(card.trend) }}</span>
+                  <span>{{ formatChange(card.change) }}</span>
+                  @if (card.changeLabel) {
+                    <span class="change-label">{{ card.changeLabel }}</span>
+                  }
+                </div>
+              }
+            </div>
           </div>
-        </div>
-      }
+        }
+      </div>
     </div>
 
     <!-- Tab Navigation -->
@@ -101,24 +115,61 @@
           (click)="setTab('overview')">
           Overview
         </button>
-        <button
-          class="tab"
-          [class.active]="selectedTab() === 'inquiries'"
-          (click)="setTab('inquiries')">
-          Inquiries
-        </button>
-        <button
-          class="tab"
-          [class.active]="selectedTab() === 'galleries'"
-          (click)="setTab('galleries')">
-          Galleries
-        </button>
-        <button
-          class="tab"
-          [class.active]="selectedTab() === 'promotions'"
-          (click)="setTab('promotions')">
-          Promotions
-        </button>
+        @if (hasAnalyticsPro()) {
+          <button
+            class="tab"
+            [class.active]="selectedTab() === 'lead-insights'"
+            (click)="setTab('lead-insights')">
+            Lead Insights
+          </button>
+          <button
+            class="tab"
+            [class.active]="selectedTab() === 'gallery-insights'"
+            (click)="setTab('gallery-insights')">
+            Gallery Insights
+          </button>
+          <button
+            class="tab"
+            [class.active]="selectedTab() === 'promotions'"
+            (click)="setTab('promotions')">
+            Promotions
+          </button>
+          <button
+            class="tab"
+            [class.active]="selectedTab() === 'funnel'"
+            (click)="setTab('funnel')">
+            Funnel
+          </button>
+        } @else {
+          <button class="tab tab-locked" disabled>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Lead Insights
+          </button>
+          <button class="tab tab-locked" disabled>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Gallery Insights
+          </button>
+          <button class="tab tab-locked" disabled>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Promotions
+          </button>
+          <button class="tab tab-locked" disabled>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Funnel
+          </button>
+        }
       </div>
     </div>
 
@@ -152,149 +203,297 @@
         </div>
       }
 
-      <!-- Inquiries Tab -->
-      @if (selectedTab() === 'inquiries') {
-        <div class="inquiries-tab">
-          <div class="chart-grid">
-            <div class="chart-card full-width">
-              <h3 class="chart-title">Inquiry Trends</h3>
-              <div class="chart-container large">
-                <canvas #inquiriesChart></canvas>
-              </div>
+      <!-- Lead Insights Tab (Pro) -->
+      @if (selectedTab() === 'lead-insights' && hasAnalyticsPro()) {
+        <div class="lead-insights-tab">
+          @if (proDataLoading()) {
+            <div class="pro-loading">
+              <div class="spinner"></div>
+              <p>Loading lead insights...</p>
             </div>
-
-            <div class="chart-card">
-              <h3 class="chart-title">Inquiry Types Distribution</h3>
-              <div class="chart-container">
-                @if (metrics()?.inquiriesByType && metrics()!.inquiriesByType.length > 0) {
-                  <canvas #inquiryTypeChart></canvas>
-                } @else {
-                  <div class="empty-chart-state">
-                    <p>No inquiry data available for the selected date range</p>
-                    <small>Try selecting a different date range or check back after receiving inquiries</small>
-                  </div>
-                }
+          } @else {
+            <div class="pro-grid">
+              <!-- Peak Times Heatmap -->
+              <div class="pro-card full-width">
+                <app-inquiry-heatmap [config]="heatmapData()"></app-inquiry-heatmap>
               </div>
-              @if (metrics()?.inquiriesByType && metrics()!.inquiriesByType.length > 0) {
-                <div class="inquiry-type-list">
-                  @for (type of metrics()?.inquiriesByType; track type.type) {
-                    <div class="inquiry-type-item">
-                      <span class="type-name">{{ type.type }}</span>
-                      <span class="type-count">{{ type.count }} ({{ type.percentage.toFixed(1) }}%)</span>
+
+              <!-- Response Time Metrics -->
+              <div class="pro-card">
+                <app-response-time-metrics [metrics]="responseMetrics()"></app-response-time-metrics>
+              </div>
+
+              <!-- Inquiry Sources Chart -->
+              <div class="pro-card">
+                <div class="chart-card-inner">
+                  <h3 class="chart-title">Inquiry Sources</h3>
+                  @if (inquirySources().length > 0) {
+                    <div class="source-list">
+                      @for (source of inquirySources(); track source.source) {
+                        <div class="source-item">
+                          <div class="source-info">
+                            <span class="source-label">{{ source.sourceLabel }}</span>
+                            <span class="source-count">{{ source.count }}</span>
+                          </div>
+                          <div class="source-bar-container">
+                            <div class="source-bar" [style.width.%]="source.percentage"></div>
+                          </div>
+                          <span class="source-percentage">{{ source.percentage | number:'1.0-0' }}%</span>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <div class="empty-chart-state">
+                      <p>No source tracking data available</p>
+                      <small>Source tracking will populate as inquiries come in</small>
                     </div>
                   }
                 </div>
-              }
-            </div>
-
-            @if (metrics()?.packageInterest && metrics()!.packageInterest.length > 0) {
-              <div class="chart-card">
-                <h3 class="chart-title">Package Interest</h3>
-                <div class="chart-container">
-                  <canvas #packageInterestChart></canvas>
-                </div>
               </div>
-            }
-          </div>
-        </div>
-      }
 
-      <!-- Galleries Tab -->
-      @if (selectedTab() === 'galleries') {
-        <div class="galleries-tab">
-          <div class="gallery-stats-card">
-            <h3 class="section-title">Top Performing Galleries</h3>
-            @if (metrics()?.topGalleries && metrics()!.topGalleries.length > 0) {
-              <div class="gallery-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Gallery Title</th>
-                      <th>Client</th>
-                      <th>Views</th>
-                      <th>Images</th>
-                      <th>Last Accessed</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (gallery of metrics()?.topGalleries; track gallery.galleryId) {
-                      <tr>
-                        <td class="gallery-title">{{ gallery.title }}</td>
-                        <td>{{ gallery.clientName }}</td>
-                        <td class="views-count">{{ gallery.views }}</td>
-                        <td>{{ gallery.imageCount }}</td>
-                        <td class="last-accessed">
-                          @if (gallery.lastAccessed) {
-                            {{ toDate(gallery.lastAccessed) | date: 'shortDate' }}
-                          } @else {
-                            <span class="text-muted">Never</span>
-                          }
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <div class="empty-state">
-                <p>No gallery views yet in this period</p>
-              </div>
-            }
-          </div>
-        </div>
-      }
-
-      <!-- Promotions Tab -->
-      @if (selectedTab() === 'promotions') {
-        <div class="promotions-tab">
-          <div class="promotion-stats-card">
-            <h3 class="section-title">Active Promotions</h3>
-            @if (metrics()?.promotionStats && metrics()!.promotionStats.length > 0) {
-              <div class="promotion-grid">
-                @for (promo of metrics()?.promotionStats; track promo.promotion.id) {
-                  <div class="promotion-card">
-                    <div class="promotion-header">
-                      <h4>{{ promo.promotion.name }}</h4>
-                      <span class="promotion-badge">Active</span>
-                    </div>
-                    <div class="promotion-details">
-                      <div class="detail-item">
-                        <span class="detail-label">Type:</span>
-                        <span class="detail-value">
-                          @if (promo.promotion.discountType === 'percentage') {
-                            {{ promo.promotion.discountValue }}% Off
-                          } @else {
-                            ${{ promo.promotion.discountValue }} Off
-                          }
-                        </span>
+              <!-- Month-over-Month Comparison -->
+              @if (momComparison()) {
+                <div class="pro-card full-width">
+                  <div class="mom-comparison">
+                    <h3 class="section-title">Month-over-Month Comparison</h3>
+                    <div class="mom-grid">
+                      <div class="mom-metric">
+                        <span class="mom-label">Inquiries</span>
+                        <div class="mom-values">
+                          <span class="mom-current">{{ momComparison()!.currentPeriod.inquiries }}</span>
+                          <span class="mom-change" [class.positive]="momComparison()!.changes.inquiriesChange > 0" [class.negative]="momComparison()!.changes.inquiriesChange < 0">
+                            {{ momComparison()!.changes.inquiriesChange > 0 ? '+' : '' }}{{ momComparison()!.changes.inquiriesChangePercent }}%
+                          </span>
+                        </div>
+                        <span class="mom-previous">vs {{ momComparison()!.previousPeriod.inquiries }} last month</span>
                       </div>
-                      <div class="detail-item">
-                        <span class="detail-label">Scope:</span>
-                        <span class="detail-value">{{ promo.promotion.isSiteWide ? 'Site-wide' : 'Specific Packages' }}</span>
+                      <div class="mom-metric">
+                        <span class="mom-label">Gallery Views</span>
+                        <div class="mom-values">
+                          <span class="mom-current">{{ momComparison()!.currentPeriod.galleryViews }}</span>
+                          <span class="mom-change" [class.positive]="momComparison()!.changes.viewsChange > 0" [class.negative]="momComparison()!.changes.viewsChange < 0">
+                            {{ momComparison()!.changes.viewsChange > 0 ? '+' : '' }}{{ momComparison()!.changes.viewsChangePercent }}%
+                          </span>
+                        </div>
+                        <span class="mom-previous">vs {{ momComparison()!.previousPeriod.galleryViews }} last month</span>
                       </div>
-                      <div class="detail-item">
-                        <span class="detail-label">Dates:</span>
-                        <span class="detail-value">
-                          {{ toDate(promo.promotion.startDate) | date: 'mediumDate' }} - {{ toDate(promo.promotion.endDate) | date: 'mediumDate' }}
-                        </span>
+                      <div class="mom-metric">
+                        <span class="mom-label">Conversion Rate</span>
+                        <div class="mom-values">
+                          <span class="mom-current">{{ momComparison()!.currentPeriod.conversions }}%</span>
+                          <span class="mom-change" [class.positive]="momComparison()!.changes.conversionsChange > 0" [class.negative]="momComparison()!.changes.conversionsChange < 0">
+                            {{ momComparison()!.changes.conversionsChange > 0 ? '+' : '' }}{{ momComparison()!.changes.conversionsChangePercent }}%
+                          </span>
+                        </div>
+                        <span class="mom-previous">vs {{ momComparison()!.previousPeriod.conversions }}% last month</span>
                       </div>
-                    </div>
-                    <div class="promotion-note">
-                      <p class="note-text">
-                        <strong>Note:</strong> Promotion analytics (views, clicks, CTR) will be available once Firebase Analytics BigQuery export is configured.
-                      </p>
                     </div>
                   </div>
-                }
-              </div>
-            } @else {
-              <div class="empty-state">
-                <p>No active promotions</p>
-                <button class="cta-button" (click)="navigateToPromotionAdmin()">Create Promotion</button>
-              </div>
-            }
-          </div>
+                </div>
+              }
+
+              <!-- Package Interest Chart -->
+              @if (metrics()?.packageInterest && metrics()!.packageInterest.length > 0) {
+                <div class="pro-card">
+                  <div class="chart-card-inner">
+                    <h3 class="chart-title">Package Interest</h3>
+                    <div class="chart-container">
+                      <canvas #packageInterestChart></canvas>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
         </div>
+      }
+
+      <!-- Gallery Insights Tab (Pro) -->
+      @if (selectedTab() === 'gallery-insights' && hasAnalyticsPro()) {
+        <div class="gallery-insights-tab">
+          @if (proDataLoading()) {
+            <div class="pro-loading">
+              <div class="spinner"></div>
+              <p>Loading gallery insights...</p>
+            </div>
+          } @else {
+            <div class="pro-grid">
+              <!-- Top Performing Galleries -->
+              <div class="pro-card full-width">
+                <div class="gallery-stats-card-inner">
+                  <h3 class="section-title">Gallery Performance</h3>
+                  @if (galleryBehavior().length > 0) {
+                    <div class="gallery-table">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Gallery</th>
+                            <th>Views</th>
+                            <th>Unique Visitors</th>
+                            <th>Avg Time</th>
+                            <th>Scroll Depth</th>
+                            <th>Lightbox Rate</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (gallery of galleryBehavior().slice(0, 10); track gallery.galleryId) {
+                            <tr>
+                              <td class="gallery-title">
+                                {{ gallery.galleryTitle }}
+                                @if (gallery.clientName) {
+                                  <span class="client-name">{{ gallery.clientName }}</span>
+                                }
+                              </td>
+                              <td class="views-count">{{ gallery.totalViews }}</td>
+                              <td>{{ gallery.uniqueVisitors }}</td>
+                              <td>{{ formatDuration(gallery.avgTimeSpentSeconds) }}</td>
+                              <td>
+                                <div class="progress-bar-mini">
+                                  <div class="progress-fill" [style.width.%]="gallery.avgScrollDepth"></div>
+                                </div>
+                                <span class="progress-value">{{ gallery.avgScrollDepth }}%</span>
+                              </td>
+                              <td>{{ gallery.lightboxOpenRate }}%</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  } @else {
+                    <div class="empty-state">
+                      <p>No gallery engagement data yet</p>
+                      <small>Engagement metrics will appear as visitors interact with your galleries</small>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <!-- Demographics -->
+              <div class="pro-card full-width">
+                <app-demographics-breakdown
+                  [data]="demographics()"
+                  title="Gallery Visitor Demographics">
+                </app-demographics-breakdown>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Promotions Tab (Pro) -->
+      @if (selectedTab() === 'promotions' && hasAnalyticsPro()) {
+        <div class="promotions-tab">
+          @if (proDataLoading()) {
+            <div class="pro-loading">
+              <div class="spinner"></div>
+              <p>Loading promotion analytics...</p>
+            </div>
+          } @else {
+            <div class="pro-grid">
+              <!-- Demographics for promotions -->
+              <div class="pro-card full-width">
+                <app-demographics-breakdown
+                  [data]="demographics()"
+                  title="Promotion Audience Demographics">
+                </app-demographics-breakdown>
+              </div>
+
+              <!-- Active Promotions List -->
+              <div class="pro-card full-width">
+                <div class="promotion-stats-card-inner">
+                  <h3 class="section-title">Active Promotions</h3>
+                  @if (metrics()?.promotionStats && metrics()!.promotionStats.length > 0) {
+                    <div class="promotion-grid">
+                      @for (promo of metrics()?.promotionStats; track promo.promotion.id) {
+                        <div class="promotion-card">
+                          <div class="promotion-header">
+                            <h4>{{ promo.promotion.name }}</h4>
+                            <span class="promotion-badge">Active</span>
+                          </div>
+                          <div class="promotion-details">
+                            <div class="detail-item">
+                              <span class="detail-label">Type:</span>
+                              <span class="detail-value">
+                                @if (promo.promotion.discountType === 'percentage') {
+                                  {{ promo.promotion.discountValue }}% Off
+                                } @else {
+                                  ${{ promo.promotion.discountValue }} Off
+                                }
+                              </span>
+                            </div>
+                            <div class="detail-item">
+                              <span class="detail-label">Scope:</span>
+                              <span class="detail-value">{{ promo.promotion.isSiteWide ? 'Site-wide' : 'Specific Packages' }}</span>
+                            </div>
+                            <div class="detail-item">
+                              <span class="detail-label">Dates:</span>
+                              <span class="detail-value">
+                                {{ toDate(promo.promotion.startDate) | date: 'mediumDate' }} - {{ toDate(promo.promotion.endDate) | date: 'mediumDate' }}
+                              </span>
+                            </div>
+                          </div>
+                          <div class="promo-metrics">
+                            <div class="promo-metric">
+                              <span class="promo-metric-value">{{ promo.views || 0 }}</span>
+                              <span class="promo-metric-label">Views</span>
+                            </div>
+                            <div class="promo-metric">
+                              <span class="promo-metric-value">{{ promo.clicks || 0 }}</span>
+                              <span class="promo-metric-label">Clicks</span>
+                            </div>
+                            <div class="promo-metric">
+                              <span class="promo-metric-value">{{ promo.ctr || 0 }}%</span>
+                              <span class="promo-metric-label">CTR</span>
+                            </div>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <div class="empty-state">
+                      <p>No active promotions</p>
+                      <button class="cta-button" (click)="navigateToPromotionAdmin()">Create Promotion</button>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Funnel Tab (Pro) -->
+      @if (selectedTab() === 'funnel' && hasAnalyticsPro()) {
+        <div class="funnel-tab">
+          @if (proDataLoading()) {
+            <div class="pro-loading">
+              <div class="spinner"></div>
+              <p>Loading funnel data...</p>
+            </div>
+          } @else {
+            <div class="pro-grid">
+              <div class="pro-card full-width">
+                <app-funnel-chart [data]="funnelData()"></app-funnel-chart>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Upgrade Prompt for Basic Users (shown when clicking locked tabs) -->
+      @if (!hasAnalyticsPro() && selectedTab() !== 'overview') {
+        <app-upgrade-prompt
+          title="Unlock Analytics Pro"
+          description="Get deeper insights into your business with our advanced analytics features."
+          [features]="[
+            'Peak inquiry times heatmap',
+            'Response time tracking',
+            'Gallery engagement metrics',
+            'Conversion funnel analysis',
+            'Visitor demographics',
+            'Promotion performance'
+          ]">
+        </app-upgrade-prompt>
       }
     </div>
   }

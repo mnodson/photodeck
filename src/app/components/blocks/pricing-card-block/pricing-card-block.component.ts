@@ -122,9 +122,9 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
   `,
   styles: [`
     .package-card {
-      background: rgba(30, 20, 40, 0.3);
-      border: 1px solid rgba(192, 132, 252, 0.2);
-      border-radius: 16px;
+      background: color-mix(in srgb, var(--surface-color, #1e1428) 30%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary-color, #c084fc) 20%, transparent);
+      border-radius: var(--page-border-radius, 16px);
       overflow: hidden;
       transition: all 0.3s ease;
       position: relative;
@@ -133,52 +133,52 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
 
       &:hover {
         transform: translateY(-8px);
-        border-color: rgba(192, 132, 252, 0.4);
-        box-shadow: 0 12px 40px rgba(192, 132, 252, 0.1);
+        border-color: color-mix(in srgb, var(--primary-color, #c084fc) 40%, transparent);
+        box-shadow: 0 12px 40px color-mix(in srgb, var(--primary-color, #c084fc) 10%, transparent);
       }
 
       /* Highlighted card (isHighlighted: true) */
       &.highlighted {
-        border-color: rgba(192, 132, 252, 0.5);
-        background: rgba(139, 92, 246, 0.1);
-        box-shadow: 0 8px 32px rgba(139, 92, 246, 0.2);
+        border-color: color-mix(in srgb, var(--primary-color, #c084fc) 50%, transparent);
+        background: color-mix(in srgb, var(--primary-color, #c084fc) 10%, transparent);
+        box-shadow: 0 8px 32px color-mix(in srgb, var(--primary-color, #c084fc) 20%, transparent);
         transform: scale(1.02);
 
         &:hover {
           transform: scale(1.02) translateY(-8px);
-          box-shadow: 0 16px 48px rgba(139, 92, 246, 0.3);
+          box-shadow: 0 16px 48px color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
         }
       }
 
       /* Card style: highlighted */
       &.style-highlighted {
-        border: 2px solid #c084fc;
-        background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(192, 132, 252, 0.1));
+        border: 2px solid var(--primary-color, #c084fc);
+        background: linear-gradient(135deg, color-mix(in srgb, var(--primary-color, #c084fc) 15%, transparent), color-mix(in srgb, var(--primary-color, #c084fc) 10%, transparent));
 
         .package-name {
-          color: #c084fc;
+          color: var(--primary-color, #c084fc);
         }
       }
 
       /* Card style: minimal */
       &.style-minimal {
         background: transparent;
-        border: 1px solid rgba(192, 132, 252, 0.15);
+        border: 1px solid color-mix(in srgb, var(--primary-color, #c084fc) 15%, transparent);
         box-shadow: none;
 
         &:hover {
-          background: rgba(30, 20, 40, 0.2);
+          background: color-mix(in srgb, var(--surface-color, #1e1428) 20%, transparent);
           transform: translateY(-4px);
           box-shadow: none;
         }
 
         .package-btn {
           background: transparent;
-          border: 2px solid #c084fc;
-          color: #c084fc;
+          border: 2px solid var(--primary-color, #c084fc);
+          color: var(--primary-color, #c084fc);
 
           &:hover {
-            background: rgba(192, 132, 252, 0.1);
+            background: color-mix(in srgb, var(--primary-color, #c084fc) 10%, transparent);
           }
         }
       }
@@ -189,7 +189,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
       position: absolute;
       top: 1rem;
       right: 1rem;
-      background: linear-gradient(135deg, #c084fc, #8b5cf6);
+      background: linear-gradient(135deg, var(--primary-color, #c084fc), var(--accent-color, #8b5cf6));
       color: white;
       padding: 0.35rem 0.85rem;
       border-radius: 20px;
@@ -198,7 +198,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
       letter-spacing: 0.5px;
       text-transform: uppercase;
       z-index: 1;
-      box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
     }
 
     .package-content {
@@ -221,7 +221,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
 
     /* Shared styles */
     .package-category {
-      color: #c084fc;
+      color: var(--primary-color, #c084fc);
       font-size: 0.9rem;
       font-weight: 500;
       letter-spacing: 1px;
@@ -230,7 +230,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
     }
 
     .package-name {
-      color: #e6d7ff;
+      color: var(--page-heading-color, #e6d7ff);
       font-size: 1.8rem;
       font-weight: 300;
       margin: 0 0 1rem 0;
@@ -241,7 +241,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
     }
 
     .package-price {
-      color: #e6d7ff;
+      color: var(--page-heading-color, #e6d7ff);
       font-size: 2.2rem;
       font-weight: 400;
     }
@@ -254,7 +254,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
       .discount-badge {
         display: inline-block;
         align-self: flex-start;
-        background: linear-gradient(135deg, #ff6b6b, #ff4757);
+        background: linear-gradient(135deg, var(--discount-color, #ff4757), color-mix(in srgb, var(--discount-color, #ff4757) 80%, #000));
         color: white;
         padding: 0.25rem 0.75rem;
         border-radius: 6px;
@@ -262,7 +262,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
         font-weight: 600;
         letter-spacing: 0.5px;
         text-transform: uppercase;
-        box-shadow: 0 2px 8px rgba(255, 71, 87, 0.3);
+        box-shadow: 0 2px 8px color-mix(in srgb, var(--discount-color, #ff4757) 30%, transparent);
         animation: promoPulse 2s ease-in-out infinite;
       }
 
@@ -277,10 +277,10 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
         }
 
         .amount {
-          color: #c084fc;
+          color: var(--primary-color, #c084fc);
           font-size: 2.2rem;
           font-weight: 500;
-          text-shadow: 0 0 20px rgba(192, 132, 252, 0.3);
+          text-shadow: 0 0 20px color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
         }
       }
 
@@ -291,7 +291,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
 
         .currency,
         .amount {
-          color: #b8a9d1;
+          color: var(--page-text-color, #b8a9d1);
           font-size: 1.5rem;
           font-weight: 300;
           text-decoration: line-through;
@@ -301,7 +301,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
     }
 
     .package-duration {
-      color: #b8a9d1;
+      color: var(--page-text-color, #b8a9d1);
       font-size: 1rem;
       margin-bottom: 1.5rem;
     }
@@ -313,7 +313,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
     }
 
     .package-description {
-      color: #b8a9d1;
+      color: var(--page-text-color, #b8a9d1);
       line-height: 1.6;
       margin-bottom: 2rem;
       font-weight: 300;
@@ -325,7 +325,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
       margin: 0 0 2rem 0;
 
       li {
-        color: #b8a9d1;
+        color: var(--page-text-color, #b8a9d1);
         padding: 0.5rem 0;
         position: relative;
         padding-left: 1.5rem;
@@ -335,7 +335,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
           content: '✓';
           position: absolute;
           left: 0;
-          color: #c084fc;
+          color: var(--primary-color, #c084fc);
           font-weight: bold;
         }
       }
@@ -344,10 +344,10 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
     .package-btn {
       width: 100%;
       padding: 1rem;
-      background: linear-gradient(135deg, #c084fc, #8b5cf6);
+      background: linear-gradient(135deg, var(--primary-color, #c084fc), var(--accent-color, #8b5cf6));
       color: white;
       border: none;
-      border-radius: 8px;
+      border-radius: var(--page-border-radius, 8px);
       font-size: 1rem;
       font-weight: 500;
       letter-spacing: 1px;
@@ -360,18 +360,18 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
 
       &:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(192, 132, 252, 0.3);
+        box-shadow: 0 8px 25px color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
       }
     }
 
     @keyframes promoPulse {
       0%, 100% {
         transform: scale(1);
-        box-shadow: 0 2px 8px rgba(255, 71, 87, 0.3);
+        box-shadow: 0 2px 8px color-mix(in srgb, var(--discount-color, #ff4757) 30%, transparent);
       }
       50% {
         transform: scale(1.05);
-        box-shadow: 0 4px 12px rgba(255, 71, 87, 0.5);
+        box-shadow: 0 4px 12px color-mix(in srgb, var(--discount-color, #ff4757) 50%, transparent);
       }
     }
 
@@ -446,7 +446,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
         margin-bottom: 0;
         position: relative;
         padding-bottom: 1rem;
-        border-bottom: 1px dashed rgba(192, 132, 252, 0.3);
+        border-bottom: 1px dashed color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
         transition: all 0.2s ease;
         display: flex;
         justify-content: space-between;
@@ -464,7 +464,7 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
           bottom: 0;
           left: 0;
           font-size: 0.75rem;
-          color: rgba(192, 132, 252, 0.6);
+          color: color-mix(in srgb, var(--primary-color, #c084fc) 60%, transparent);
           font-weight: 400;
           letter-spacing: 0.5px;
           animation: pulseHint 2s ease-in-out infinite;
@@ -526,9 +526,9 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(192, 132, 252, 0.15);
-        border: 2px solid rgba(192, 132, 252, 0.3);
-        color: #c084fc;
+        background: color-mix(in srgb, var(--primary-color, #c084fc) 15%, transparent);
+        border: 2px solid color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
+        color: var(--primary-color, #c084fc);
         width: 44px;
         height: 44px;
         min-width: 44px;
@@ -539,8 +539,8 @@ import { PackageWithPromotion } from '../../../models/promotion.model';
         animation: bounceHint 2s ease-in-out infinite;
 
         &:hover {
-          background: rgba(192, 132, 252, 0.25);
-          border-color: rgba(192, 132, 252, 0.5);
+          background: color-mix(in srgb, var(--primary-color, #c084fc) 25%, transparent);
+          border-color: color-mix(in srgb, var(--primary-color, #c084fc) 50%, transparent);
         }
 
         svg {

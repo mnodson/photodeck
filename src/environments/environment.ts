@@ -10,13 +10,13 @@ export const environment: Environment = {
   // Firebase configuration for development
   // Replace these values with your Firebase project credentials
   firebase: {
-    apiKey: 'AIzaSyCanHNk_UA53UirZqON3uhB1BiIIfB54mE',
-    authDomain: 'recreate-1eaa9.firebaseapp.com',
-    projectId: 'recreate-1eaa9',
-    storageBucket: 'recreate-1eaa9.firebasestorage.app',
-    messagingSenderId: '948065494837',
-    appId: '1:948065494837:web:ce2128571f5f12dee6ce7c',
-    measurementId: "G-PQZX43E27N"
+    apiKey: 'AIzaSyDP6PQ_aQtE9M_zB2n-TiU6HY2mfKxm5BU',
+    authDomain: 'photodeck-881c2.firebaseapp.com',
+    projectId: 'photodeck-881c2',
+    storageBucket: 'photodeck-881c2.firebasestorage.app',
+    messagingSenderId: '137363186256',
+    appId: '1:137363186256:web:c904cb50714acfed166755',
+    measurementId: "G-DLMK3QTHCV"
   },
 
   // GitHub configuration for image uploads
@@ -36,5 +36,9 @@ export const environment: Environment = {
     'mark.nodson@gmail.com' // Mark
     ,'barnthson@gmail.com' // Laura
     ,'donna.nodson@gmail.com' // Donna
-  ]
+  ],
+
+  // Default tenant for local development (change this to test different tenants)
+  // You can also use ?tenant=slug in the URL to override
+  devTenantSlug: 'photodeck'
 };

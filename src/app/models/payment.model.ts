@@ -56,6 +56,23 @@ export interface Subscription {
 }
 
 /**
+ * Active discount on a subscription
+ */
+export interface ActiveDiscount {
+  id: string;
+  couponId: string;
+  couponName: string;
+  promotionCode?: string;
+  percentOff?: number;
+  amountOff?: number;
+  currency?: string;
+  duration: 'once' | 'repeating' | 'forever';
+  durationInMonths?: number;
+  start?: Date | Timestamp;
+  end?: Date | Timestamp;
+}
+
+/**
  * Subscription details response from Cloud Function
  */
 export interface SubscriptionDetails {
@@ -69,6 +86,7 @@ export interface SubscriptionDetails {
     billingInterval?: BillingInterval;
     paymentMethodLast4?: string;
     paymentMethodBrand?: string;
+    discount?: ActiveDiscount;
   } | null;
   subscriptionTier: SubscriptionTier;
   status: 'active' | 'inactive' | 'trial' | 'suspended';
@@ -115,64 +133,129 @@ export interface InvoicesResponse {
 }
 
 /**
- * Pricing configuration
+ * =============================================================================
+ * PRICING & TIER CONFIGURATION - SINGLE SOURCE OF TRUTH
+ * =============================================================================
+ * All pricing and feature information should be defined here.
+ * Other components should import from this file to ensure consistency.
+ * =============================================================================
+ */
+
+/**
+ * Pricing configuration (amounts in cents for Stripe)
  */
 export const PRICING: Record<SubscriptionTier, { monthly: number; yearly: number; monthlyDisplay: string; yearlyDisplay: string }> = {
   basic: {
-    monthly: 900,
-    yearly: 9000,
+    monthly: 900,       // $9/month
+    yearly: 8600,       // $86/year (~$7.17/mo, 20% savings)
     monthlyDisplay: '$9',
-    yearlyDisplay: '$90',
+    yearlyDisplay: '$86',
   },
   premium: {
-    monthly: 2900,
-    yearly: 29000,
-    monthlyDisplay: '$29',
-    yearlyDisplay: '$290',
+    monthly: 1900,      // $19/month
+    yearly: 18200,      // $182/year (~$15.17/mo, 20% savings)
+    monthlyDisplay: '$19',
+    yearlyDisplay: '$182',
   },
   enterprise: {
-    monthly: 9900,
-    yearly: 99000,
-    monthlyDisplay: '$99',
-    yearlyDisplay: '$990',
+    monthly: 2900,      // $29/month
+    yearly: 27800,      // $278/year (~$23.17/mo, 20% savings)
+    monthlyDisplay: '$29',
+    yearlyDisplay: '$278',
   },
 };
 
 /**
- * Tier display names and descriptions
+ * Tier limits configuration
+ */
+export const TIER_LIMITS: Record<SubscriptionTier, {
+  galleries: number;
+  storage: number;      // in GB
+  pages: number;
+  hasCustomDomain: boolean;
+  hasAnalytics: boolean;
+  hasAdvancedAnalytics: boolean;
+  hasPromotions: boolean;
+  hasLightroom: boolean;
+  hasInstagram: boolean;
+  hasPrioritySupport: boolean;
+}> = {
+  basic: {
+    galleries: 5,
+    storage: 2,
+    pages: 3,
+    hasCustomDomain: false,
+    hasAnalytics: false,
+    hasAdvancedAnalytics: false,
+    hasPromotions: false,
+    hasLightroom: false,
+    hasInstagram: false,
+    hasPrioritySupport: false,
+  },
+  premium: {
+    galleries: 25,
+    storage: 15,
+    pages: 15,
+    hasCustomDomain: true,
+    hasAnalytics: true,
+    hasAdvancedAnalytics: false,
+    hasPromotions: true,
+    hasLightroom: true,
+    hasInstagram: false,
+    hasPrioritySupport: false,
+  },
+  enterprise: {
+    galleries: 100,
+    storage: 50,
+    pages: 50,
+    hasCustomDomain: true,
+    hasAnalytics: true,
+    hasAdvancedAnalytics: true,
+    hasPromotions: true,
+    hasLightroom: true,
+    hasInstagram: true,
+    hasPrioritySupport: true,
+  },
+};
+
+/**
+ * Tier display names, descriptions, and feature lists for UI
  */
 export const TIER_INFO: Record<SubscriptionTier, { name: string; description: string; features: string[] }> = {
   basic: {
     name: 'Basic',
     description: 'Essential photography website with core features',
     features: [
-      '5 galleries',
-      '2GB storage',
-      '3 custom pages',
+      `${TIER_LIMITS.basic.galleries} galleries`,
+      `${TIER_LIMITS.basic.storage}GB storage`,
+      `${TIER_LIMITS.basic.pages} custom pages`,
       'Subdomain hosting',
     ],
   },
   premium: {
     name: 'Premium',
-    description: 'Full-featured website with custom domain and analytics',
+    description: 'Professional website with custom domain and analytics',
     features: [
-      '20 galleries',
-      '10GB storage',
-      '10 custom pages',
+      `${TIER_LIMITS.premium.galleries} galleries`,
+      `${TIER_LIMITS.premium.storage}GB storage`,
+      `${TIER_LIMITS.premium.pages} custom pages`,
       'Custom domain',
       'Analytics dashboard',
       'Promotions',
+      'Lightroom integration',
     ],
   },
   enterprise: {
     name: 'Enterprise',
-    description: 'Complete platform with priority support and maximum storage',
+    description: 'Complete platform with priority support and advanced features',
     features: [
-      'Unlimited galleries',
-      '50GB storage',
-      'Unlimited pages',
+      `${TIER_LIMITS.enterprise.galleries} galleries`,
+      `${TIER_LIMITS.enterprise.storage}GB storage`,
+      `${TIER_LIMITS.enterprise.pages} custom pages`,
       'Custom domain',
       'Advanced analytics',
+      'Lightroom integration',
+      'Instagram integration',
       'Priority support',
     ],
   },

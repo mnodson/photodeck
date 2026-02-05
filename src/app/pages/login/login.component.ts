@@ -13,7 +13,24 @@ import { TenantService } from '../../services/tenant.service';
   template: `
     <div class="login-container">
       <div class="login-card">
-        <img src="images/Hero_Logo_White.png" alt="RecreateStudio" class="logo">
+        <div class="brand">
+          <svg class="brand-icon" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Back card -->
+            <rect x="0" y="8" width="28" height="20" rx="2" fill="rgba(192, 132, 252, 0.25)" stroke="rgba(192, 132, 252, 0.4)" stroke-width="1.5"/>
+            <!-- Middle card -->
+            <rect x="6" y="4" width="28" height="20" rx="2" fill="rgba(192, 132, 252, 0.45)" stroke="rgba(192, 132, 252, 0.6)" stroke-width="1.5"/>
+            <!-- Top card (main photo) -->
+            <rect x="12" y="0" width="28" height="20" rx="2" fill="rgba(147, 51, 234, 0.8)" stroke="#c084fc" stroke-width="1.5"/>
+            <!-- Photo content: landscape scene -->
+            <rect x="14" y="2" width="24" height="16" rx="1" fill="rgba(30, 20, 40, 0.6)"/>
+            <!-- Mountain silhouette -->
+            <path d="M14 16 L22 8 L28 12 L34 6 L38 10 L38 18 L14 18 Z" fill="rgba(192, 132, 252, 0.5)"/>
+            <!-- Sun -->
+            <circle cx="33" cy="6" r="2.5" fill="#e6d7ff"/>
+            <circle cx="33" cy="6" r="3.5" fill="none" stroke="rgba(230, 215, 255, 0.5)" stroke-width="1"/>
+          </svg>
+          <span class="brand-name">PhotoDeck</span>
+        </div>
         <h1>Admin Login</h1>
         <p class="subtitle">Sign in to manage your galleries</p>
 
@@ -128,10 +145,27 @@ import { TenantService } from '../../services/tenant.service';
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
     }
 
-    .logo {
-      width: 100%;
-      max-width: 250px;
+    .brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
       margin-bottom: 2rem;
+
+      .brand-icon {
+        width: 88px;
+        height: 72px;
+      }
+
+      .brand-name {
+        font-size: 2rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, #c084fc, #e6d7ff);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        letter-spacing: -0.5px;
+      }
     }
 
     h1 {
@@ -531,7 +565,7 @@ export class LoginComponent implements OnInit {
         // Redirect to billing if no active subscription
         this.router.navigate(['/billing']);
       } else {
-        this.router.navigate(['/gallery-admin']);
+        this.router.navigate(['/analytics-dashboard']);
       }
     }
   }

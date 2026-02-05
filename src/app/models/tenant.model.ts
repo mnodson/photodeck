@@ -1,4 +1,5 @@
 import { Timestamp } from '@angular/fire/firestore';
+import { GalleryCategory, GalleryLayoutConfig } from './gallery.model';
 
 /**
  * Stripe subscription status
@@ -22,6 +23,44 @@ export type PaymentStatus = 'current' | 'past_due' | 'unpaid' | 'grace_period';
  * Billing interval
  */
 export type BillingInterval = 'month' | 'year';
+
+/**
+ * Active discount/coupon on a subscription
+ */
+export interface StripeDiscount {
+  /** Discount ID from Stripe */
+  id: string;
+
+  /** Coupon ID */
+  couponId: string;
+
+  /** Coupon display name */
+  couponName: string;
+
+  /** Promotion code used (if applicable) */
+  promotionCode?: string;
+
+  /** Percentage discount (e.g., 25 for 25% off) */
+  percentOff?: number;
+
+  /** Fixed amount discount in cents */
+  amountOff?: number;
+
+  /** Currency for fixed amount discount */
+  currency?: string;
+
+  /** How long the discount lasts */
+  duration: 'once' | 'repeating' | 'forever';
+
+  /** Number of months for repeating discounts */
+  durationInMonths?: number;
+
+  /** When the discount started */
+  start?: Date | Timestamp;
+
+  /** When the discount ends (for repeating) */
+  end?: Date | Timestamp;
+}
 
 /**
  * Stripe data stored on tenant
@@ -53,6 +92,9 @@ export interface TenantStripeData {
 
   /** Payment method brand */
   paymentMethodBrand?: string;
+
+  /** Active discount/coupon on subscription */
+  discount?: StripeDiscount;
 }
 
 /**
@@ -168,6 +210,7 @@ export interface Tenant {
     customDomain: boolean;
     analyticsEnabled: boolean;
     promotionsEnabled: boolean;
+    instagramIntegration?: boolean; // Enterprise tier only
     superAdminAccess?: boolean; // Platform tenant only
   };
 
@@ -185,6 +228,12 @@ export interface Tenant {
 
   /** Grace period end date (when access will be suspended) */
   gracePeriodEndsAt?: Date | Timestamp;
+
+  /** Real-time usage tracking */
+  usage?: TenantUsage;
+
+  /** Gallery categories for organizing client galleries */
+  galleryCategories?: GalleryCategory[];
 
   /** Tenant metadata */
   metadata?: {
@@ -210,6 +259,9 @@ export interface TenantTheme {
   /** Reference to parent tenant */
   tenantId: string;
 
+  /** Selected preset theme ID (e.g., 'midnight-purple', 'clean-white') */
+  presetThemeId?: string;
+
   /** Logo configuration */
   logo?: {
     /** Primary logo URL */
@@ -230,26 +282,49 @@ export interface TenantTheme {
     type: string;
   };
 
-  /** Color palette - maps to CSS variables */
+  /** Color palette - maps to CSS variables (applies to public site only) */
   colors: {
+    // Brand Colors
     /** Primary brand color (--primary-purple) */
     primaryPurple?: string;
     /** Secondary brand color (--secondary-purple) */
     secondaryPurple?: string;
     /** Light accent color (--light-purple) */
     lightPurple?: string;
-    /** Muted text color (--muted-purple) */
+    /** Muted accent color (--muted-purple) */
     mutedPurple?: string;
-    /** Dark background (--dark-bg) */
+
+    // Background Colors
+    /** Page background (--dark-bg) */
     darkBg?: string;
-    /** Dark surface (--dark-surface) */
+    /** Card/surface background (--dark-surface) */
     darkSurface?: string;
-    /** Alternate dark surface (--dark-surface-alt) */
+    /** Alternate surface background (--dark-surface-alt) */
     darkSurfaceAlt?: string;
-    /** Light text color (--text-light) */
+
+    // Navigation Colors
+    /** Navigation background (--nav-bg) */
+    navBg?: string;
+    /** Navigation link color (--nav-link) */
+    navLink?: string;
+    /** Navigation link hover color (--nav-link-hover) */
+    navLinkHover?: string;
+    /** Navigation active link color (--nav-link-active) */
+    navLinkActive?: string;
+
+    // Text Colors
+    /** Primary text color (--text-light) */
     textLight?: string;
-    /** Muted text color (--text-muted) */
+    /** Muted/secondary text color (--text-muted) */
     textMuted?: string;
+
+    // Button Colors
+    /** Primary button background (--btn-primary-bg) */
+    btnPrimaryBg?: string;
+    /** Primary button text (--btn-primary-text) */
+    btnPrimaryText?: string;
+
+    // Gradients
     /** Primary gradient (--gradient-primary) */
     gradientPrimary?: string;
     /** Text gradient (--gradient-text) */
@@ -288,6 +363,9 @@ export interface TenantTheme {
     /** Hero image URL for home page */
     heroImageUrl?: string;
   };
+
+  /** Portfolio gallery layout preferences */
+  portfolioLayout?: GalleryLayoutConfig;
 
   /** SEO metadata */
   seo?: {
@@ -407,6 +485,52 @@ export interface TenantStats {
 }
 
 /**
+ * Real-time usage tracking stored on tenant document
+ */
+export interface TenantUsage {
+  /** Total storage used in bytes */
+  storageUsedBytes: number;
+
+  /** Number of active galleries */
+  galleriesCount: number;
+
+  /** Number of custom pages */
+  pagesCount: number;
+
+  /** Last time usage was updated */
+  lastUpdatedAt: Date | Timestamp;
+
+  /** Last time a full reconciliation was performed */
+  lastReconciledAt?: Date | Timestamp;
+}
+
+/**
+ * Single usage metric with limit comparison
+ */
+export interface UsageMetric {
+  /** Current usage value */
+  used: number;
+
+  /** Maximum allowed (from tier) */
+  limit: number;
+
+  /** Percentage used (0-100) */
+  percentage: number;
+
+  /** Status based on percentage thresholds */
+  status: 'normal' | 'warning' | 'critical';
+}
+
+/**
+ * Computed usage status for all tracked metrics
+ */
+export interface UsageStatus {
+  storage: UsageMetric;
+  galleries: UsageMetric;
+  pages: UsageMetric;
+}
+
+/**
  * Data transfer object for creating a new tenant
  */
 export interface CreateTenantRequest {
@@ -481,6 +605,7 @@ export interface RemoveCustomDomainRequest {
 
 /**
  * Feature limits by subscription tier
+ * IMPORTANT: Keep in sync with payment.model.ts TIER_LIMITS
  */
 export const TIER_FEATURES: Record<Tenant['subscriptionTier'], {
   maxGalleries: number;
@@ -488,23 +613,32 @@ export const TIER_FEATURES: Record<Tenant['subscriptionTier'], {
   maxPages: number;
   customDomain: boolean;
   analyticsEnabled: boolean;
+  analyticsPro: boolean;
   promotionsEnabled: boolean;
+  lightroomIntegration: boolean;
+  instagramIntegration: boolean;
 }> = {
   basic: {
     maxGalleries: 5,
     maxStorageGB: 2,
     maxPages: 3,
     customDomain: false,
-    analyticsEnabled: false,
+    analyticsEnabled: true,
+    analyticsPro: false,
     promotionsEnabled: false,
+    lightroomIntegration: false,
+    instagramIntegration: false,
   },
   premium: {
     maxGalleries: 25,
-    maxStorageGB: 10,
-    maxPages: 10,
+    maxStorageGB: 15,
+    maxPages: 15,
     customDomain: true,
     analyticsEnabled: true,
+    analyticsPro: true,
     promotionsEnabled: true,
+    lightroomIntegration: true,
+    instagramIntegration: false,
   },
   enterprise: {
     maxGalleries: 100,
@@ -512,6 +646,9 @@ export const TIER_FEATURES: Record<Tenant['subscriptionTier'], {
     maxPages: 50,
     customDomain: true,
     analyticsEnabled: true,
+    analyticsPro: true,
     promotionsEnabled: true,
+    lightroomIntegration: true,
+    instagramIntegration: true,
   },
 };

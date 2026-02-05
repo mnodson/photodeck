@@ -1,8 +1,9 @@
-import { Component, OnInit, signal, inject, ChangeDetectionStrategy, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, inject, ChangeDetectionStrategy, computed, effect, DOCUMENT } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PageLayout, ContentBlock } from '../../models/page-layout.model';
 import { PageLayoutService } from '../../services/page-layout.service';
+import { ThemeService } from '../../services/theme.service';
 import { BlockRendererComponent } from '../../components/blocks/block-renderer.component';
 
 /**
@@ -16,13 +17,37 @@ import { BlockRendererComponent } from '../../components/blocks/block-renderer.c
   styleUrls: ['./page-renderer.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class PageRendererComponent implements OnInit {
+export class PageRendererComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private pageLayoutService = inject(PageLayoutService);
+  private themeService = inject(ThemeService);
+  private document = inject(DOCUMENT);
 
   pageLayout = signal<PageLayout | null>(null);
   loading = signal(true);
   error = signal<string | null>(null);
+
+  constructor() {
+    // Effect to apply theme CSS variables to document root for global inheritance
+    effect(() => {
+      const styles = this.themeStyles();
+      const root = document.documentElement;
+
+      // Apply all theme CSS variables to :root so they're available globally
+      Object.entries(styles).forEach(([property, value]) => {
+        root.style.setProperty(property, value as string);
+      });
+    });
+  }
+
+  ngOnDestroy() {
+    // Clean up theme CSS variables from document root
+    const root = document.documentElement;
+    const styles = this.themeStyles();
+    Object.keys(styles).forEach(property => {
+      root.style.removeProperty(property);
+    });
+  }
 
   async ngOnInit() {
     try {
@@ -271,31 +296,66 @@ export class PageRendererComponent implements OnInit {
   });
 
   /**
+   * Helper to get computed CSS variable value from :root
+   */
+  private getCssVar(varName: string, fallback: string): string {
+    const value = getComputedStyle(this.document.documentElement).getPropertyValue(varName).trim();
+    return value || fallback;
+  }
+
+  /**
    * Generate inline style object for theme variables
+   * Uses tenant theme (from ThemeService) as fallback, then hardcoded defaults
    */
   themeStyles = computed(() => {
-    const theme = this.pageLayout()?.theme;
-    if (!theme) return {};
+    const pageTheme = this.pageLayout()?.theme || {};
+    const tenantTheme = this.themeService.currentTheme();
+    const tenantColors = tenantTheme?.colors || {};
 
-    const styles: any = {};
+    // Build defaults from tenant theme, falling back to hardcoded values
+    // This bridges tenant variables (--primary-purple) to page variables (--primary-color)
+    const defaults: Record<string, string> = {
+      '--primary-color': tenantColors.primaryPurple || this.getCssVar('--primary-purple', '#c084fc'),
+      '--secondary-color': tenantColors.secondaryPurple || this.getCssVar('--secondary-purple', '#a855f7'),
+      '--accent-color': tenantColors.secondaryPurple || this.getCssVar('--secondary-purple', '#8b5cf6'),
+      '--page-bg-color': tenantColors.darkBg || this.getCssVar('--dark-bg', '#0f0a19'),
+      '--page-text-color': tenantColors.textMuted || this.getCssVar('--text-muted', '#b8a9d1'),
+      '--page-heading-color': tenantColors.textLight || this.getCssVar('--text-light', '#e6d7ff'),
+      '--page-font-family': 'system-ui, -apple-system, sans-serif',
+      '--page-heading-font-family': 'inherit',
+      '--page-font-size': '16px',
+      '--section-spacing': '5rem',
+      '--page-border-radius': '8px',
+      // Also set semantic colors based on tenant theme
+      '--surface-color': tenantColors.darkSurface || this.getCssVar('--dark-surface', '#1e1428'),
+      '--surface-alt-color': tenantColors.darkSurfaceAlt || this.getCssVar('--dark-surface-alt', '#2a1f3d'),
+    };
 
-    if (theme.backgroundColor) styles['--page-bg-color'] = theme.backgroundColor;
-    if (theme.textColor) styles['--page-text-color'] = theme.textColor;
-    if (theme.primaryColor) styles['--primary-color'] = theme.primaryColor;
-    if (theme.secondaryColor) styles['--secondary-color'] = theme.secondaryColor;
-    if (theme.accentColor) styles['--accent-color'] = theme.accentColor;
-    if (theme.headingColor) styles['--page-heading-color'] = theme.headingColor;
-    if (theme.fontFamily && theme.fontFamily !== 'system') styles['--page-font-family'] = theme.fontFamily;
-    if (theme.headingFontFamily) styles['--page-heading-font-family'] = theme.headingFontFamily;
-    if (theme.fontSize) styles['--page-font-size'] = theme.fontSize;
+    // Apply tenant font if set
+    if (tenantTheme?.fonts?.primary?.family) {
+      defaults['--page-font-family'] = tenantTheme.fonts.primary.family + ', system-ui, -apple-system, sans-serif';
+    }
+    if (tenantTheme?.fonts?.decorative?.family) {
+      defaults['--page-heading-font-family'] = tenantTheme.fonts.decorative.family;
+    }
 
-    // Spacing
-    const spacingMap = { 'compact': '3rem', 'normal': '5rem', 'spacious': '8rem' };
-    if (theme.sectionSpacing) styles['--section-spacing'] = spacingMap[theme.sectionSpacing];
+    const spacingMap: Record<string, string> = { 'compact': '3rem', 'normal': '5rem', 'spacious': '8rem' };
+    const radiusMap: Record<string, string> = { 'none': '0', 'small': '4px', 'medium': '8px', 'large': '16px' };
 
-    // Border radius
-    const radiusMap = { 'none': '0', 'small': '4px', 'medium': '8px', 'large': '16px' };
-    if (theme.borderRadius) styles['--page-border-radius'] = radiusMap[theme.borderRadius];
+    // Override defaults with page-level theme values if they exist
+    const styles: Record<string, string> = { ...defaults };
+
+    if (pageTheme.primaryColor) styles['--primary-color'] = pageTheme.primaryColor;
+    if (pageTheme.secondaryColor) styles['--secondary-color'] = pageTheme.secondaryColor;
+    if (pageTheme.accentColor) styles['--accent-color'] = pageTheme.accentColor;
+    if (pageTheme.backgroundColor) styles['--page-bg-color'] = pageTheme.backgroundColor;
+    if (pageTheme.textColor) styles['--page-text-color'] = pageTheme.textColor;
+    if (pageTheme.headingColor) styles['--page-heading-color'] = pageTheme.headingColor;
+    if (pageTheme.fontFamily && pageTheme.fontFamily !== 'system') styles['--page-font-family'] = pageTheme.fontFamily;
+    if (pageTheme.headingFontFamily) styles['--page-heading-font-family'] = pageTheme.headingFontFamily;
+    if (pageTheme.fontSize) styles['--page-font-size'] = pageTheme.fontSize;
+    if (pageTheme.sectionSpacing) styles['--section-spacing'] = spacingMap[pageTheme.sectionSpacing];
+    if (pageTheme.borderRadius) styles['--page-border-radius'] = radiusMap[pageTheme.borderRadius];
 
     return styles;
   });

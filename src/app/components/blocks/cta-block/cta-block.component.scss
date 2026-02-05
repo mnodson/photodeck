@@ -25,7 +25,7 @@
       left: 0;
       width: 100%;
       height: 100%;
-      background: linear-gradient(135deg, rgba(15, 10, 25, 0.85), rgba(30, 20, 40, 0.85));
+      background: linear-gradient(135deg, color-mix(in srgb, var(--page-bg-color, #0f0a19) 85%, transparent), color-mix(in srgb, var(--surface-color, #1e1428) 85%, transparent));
     }
   }
 
@@ -41,10 +41,10 @@
     .cta-heading {
       font-size: 3rem;
       font-weight: 200;
-      color: var(--light-purple);
+      color: var(--page-heading-color, var(--light-purple, #c084fc));
       margin-bottom: 1.5rem;
       line-height: 1.2;
-      background: var(--gradient-text);
+      background: linear-gradient(135deg, var(--primary-color, #c084fc), var(--accent-color, #8b5cf6));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -52,7 +52,7 @@
 
     .cta-message {
       font-size: 1.3rem;
-      color: var(--text-muted);
+      color: var(--page-text-color, var(--text-muted, #9ca3af));
       margin-bottom: 3rem;
       font-weight: 300;
       line-height: 1.6;
@@ -68,31 +68,31 @@
         font-size: 1.1rem;
         font-weight: 500;
         text-decoration: none;
-        border-radius: 8px;
+        border-radius: var(--page-border-radius, 8px);
         transition: all 0.3s ease;
         cursor: pointer;
         display: inline-block;
         letter-spacing: 0.5px;
 
         &.btn-primary {
-          background: var(--gradient-primary);
+          background: linear-gradient(135deg, var(--primary-color, #c084fc), var(--accent-color, #8b5cf6));
           color: white;
           border: none;
 
           &:hover {
             transform: translateY(-3px);
-            box-shadow: 0 10px 30px rgba(192, 132, 252, 0.5);
+            box-shadow: 0 10px 30px color-mix(in srgb, var(--primary-color, #c084fc) 50%, transparent);
           }
         }
 
         &.btn-secondary {
           background: transparent;
-          color: var(--light-purple);
-          border: 2px solid var(--primary-purple);
+          color: var(--primary-color, var(--light-purple, #c084fc));
+          border: 2px solid var(--primary-color, var(--primary-purple, #8b5cf6));
 
           &:hover {
-            background: rgba(192, 132, 252, 0.15);
-            border-color: var(--light-purple);
+            background: color-mix(in srgb, var(--primary-color, #c084fc) 15%, transparent);
+            border-color: var(--primary-color, var(--light-purple, #c084fc));
             transform: translateY(-2px);
           }
         }
@@ -102,19 +102,19 @@
 
   // Background style variations
   &.bg-solid {
-    background: rgba(30, 20, 40, 0.6);
-    border-top: 1px solid rgba(192, 132, 252, 0.2);
-    border-bottom: 1px solid rgba(192, 132, 252, 0.2);
+    background: color-mix(in srgb, var(--surface-color, #1e1428) 60%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--primary-color, #c084fc) 20%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--primary-color, #c084fc) 20%, transparent);
   }
 
   &.bg-gradient {
     background: linear-gradient(
       135deg,
-      rgba(192, 132, 252, 0.15),
-      rgba(139, 92, 246, 0.15)
+      color-mix(in srgb, var(--primary-color, #c084fc) 15%, transparent),
+      color-mix(in srgb, var(--accent-color, #8b5cf6) 15%, transparent)
     );
-    border-top: 1px solid rgba(192, 132, 252, 0.3);
-    border-bottom: 1px solid rgba(192, 132, 252, 0.3);
+    border-top: 1px solid color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
   }
 
   &.bg-image {

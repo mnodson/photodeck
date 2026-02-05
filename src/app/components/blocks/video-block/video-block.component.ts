@@ -45,13 +45,13 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
     .video-title {
       font-size: 1.8rem;
       font-weight: 300;
-      color: var(--light-purple);
+      color: var(--page-heading-color, var(--light-purple));
       margin-bottom: 0.5rem;
       text-align: center;
     }
 
     .video-description {
-      color: var(--text-muted);
+      color: var(--page-text-color, var(--text-muted));
       text-align: center;
       margin-bottom: 1.5rem;
     }
@@ -61,9 +61,9 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
       width: 100%;
       max-width: 900px;
       margin: 0 auto;
-      border-radius: 12px;
+      border-radius: var(--page-border-radius, 12px);
       overflow: hidden;
-      box-shadow: 0 8px 25px rgba(192, 132, 252, 0.2);
+      box-shadow: 0 8px 25px color-mix(in srgb, var(--primary-color, #c084fc) 20%, transparent);
 
       iframe {
         width: 100%;
@@ -96,10 +96,10 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
       align-items: center;
       justify-content: center;
       min-height: 300px;
-      background: rgba(30, 20, 40, 0.4);
-      border: 2px dashed rgba(192, 132, 252, 0.3);
-      border-radius: 12px;
-      color: var(--text-muted);
+      background: color-mix(in srgb, var(--surface-color, #1e1428) 40%, transparent);
+      border: 2px dashed color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
+      border-radius: var(--page-border-radius, 12px);
+      color: var(--page-text-color, var(--text-muted));
 
       svg {
         margin-bottom: 1rem;

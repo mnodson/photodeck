@@ -45,93 +45,78 @@ interface BlockOption {
   ],
   template: `
     <div class="block-settings-form">
-      <h4>Grid Settings</h4>
+      <!-- Sticky Header: Dimensions + Preview -->
+      <div class="grid-sticky-header">
+        <!-- Primary Grid Dimensions - Prominent Visual Section -->
+        <div class="grid-dimensions-hero">
+          <div class="dimension-card">
+            <div class="dimension-visual">
+              <svg viewBox="0 0 48 48" class="dimension-icon">
+                <rect x="4" y="12" width="12" height="24" rx="2" fill="currentColor" opacity="0.3"/>
+                <rect x="18" y="12" width="12" height="24" rx="2" fill="currentColor" opacity="0.5"/>
+                <rect x="32" y="12" width="12" height="24" rx="2" fill="currentColor" opacity="0.7"/>
+              </svg>
+            </div>
+            <div class="dimension-controls">
+              <span class="dimension-label">Columns</span>
+              <div class="dimension-stepper">
+                <button class="stepper-btn" (click)="decrementColumns()" [disabled]="config.columns <= 1">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                </button>
+                <span class="dimension-value">{{ config.columns }}</span>
+                <button class="stepper-btn" (click)="incrementColumns()" [disabled]="config.columns >= 12">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
 
-      <!-- Grid Configuration -->
-      <div class="setting-group">
-        <label>Columns</label>
-        <div class="number-input-row">
-          <button class="step-btn" (click)="decrementColumns()" [disabled]="config.columns <= 1">−</button>
-          <input
-            type="number"
-            class="setting-input number-input"
-            [(ngModel)]="config.columns"
-            (ngModelChange)="emitChanges()"
-            min="1"
-            max="12">
-          <button class="step-btn" (click)="incrementColumns()" [disabled]="config.columns >= 12">+</button>
+          <div class="dimension-separator">×</div>
+
+          <div class="dimension-card">
+            <div class="dimension-visual">
+              <svg viewBox="0 0 48 48" class="dimension-icon rows">
+                <rect x="8" y="4" width="32" height="10" rx="2" fill="currentColor" opacity="0.3"/>
+                <rect x="8" y="17" width="32" height="10" rx="2" fill="currentColor" opacity="0.5"/>
+                <rect x="8" y="30" width="32" height="10" rx="2" fill="currentColor" opacity="0.7"/>
+              </svg>
+            </div>
+            <div class="dimension-controls">
+              <span class="dimension-label">Rows</span>
+              <div class="dimension-stepper">
+                <button class="stepper-btn" (click)="decrementRows()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                </button>
+                <span class="dimension-value" [class.auto]="!config.rows || config.rows === 0">
+                  {{ config.rows && config.rows > 0 ? config.rows : 'Auto' }}
+                </span>
+                <button class="stepper-btn" (click)="incrementRows()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="setting-group">
-        <label>Rows (Optional)</label>
-        <div class="number-input-row">
-          <button class="step-btn" (click)="decrementRows()">−</button>
-          <input
-            type="number"
-            class="setting-input number-input"
-            [(ngModel)]="config.rows"
-            (ngModelChange)="emitChanges()"
-            min="0"
-            placeholder="Auto">
-          <button class="step-btn" (click)="incrementRows()">+</button>
-        </div>
-        <small class="help-text">Leave at 0 or empty for auto rows</small>
-      </div>
-
-      <!-- Gap Settings -->
-      <div class="setting-group">
-        <label>Column Gap</label>
-        <select class="setting-select" [(ngModel)]="config.columnGap" (ngModelChange)="emitChanges()">
-          <option value="none">None</option>
-          <option value="small">Small (0.5rem)</option>
-          <option value="medium">Medium (1rem)</option>
-          <option value="large">Large (2rem)</option>
-        </select>
-      </div>
-
-      <div class="setting-group">
-        <label>Row Gap</label>
-        <select class="setting-select" [(ngModel)]="config.rowGap" (ngModelChange)="emitChanges()">
-          <option value="none">None</option>
-          <option value="small">Small (0.5rem)</option>
-          <option value="medium">Medium (1rem)</option>
-          <option value="large">Large (2rem)</option>
-        </select>
-      </div>
-
-      <!-- Alignment Settings -->
-      <div class="setting-group">
-        <label>Align Items (Vertical)</label>
-        <select class="setting-select" [(ngModel)]="config.alignItems" (ngModelChange)="emitChanges()">
-          <option value="stretch">Stretch</option>
-          <option value="start">Start</option>
-          <option value="center">Center</option>
-          <option value="end">End</option>
-        </select>
-      </div>
-
-      <div class="setting-group">
-        <label>Justify Items (Horizontal)</label>
-        <select class="setting-select" [(ngModel)]="config.justifyItems" (ngModelChange)="emitChanges()">
-          <option value="stretch">Stretch</option>
-          <option value="start">Start</option>
-          <option value="center">Center</option>
-          <option value="end">End</option>
-        </select>
-      </div>
-
-      <!-- Grid Preview -->
-      <div class="grid-preview-section">
-        <h5>Layout Preview</h5>
-        <div class="grid-preview" [style.grid-template-columns]="'repeat(' + config.columns + ', 1fr)'">
+        <!-- Grid Preview -->
+        <div class="grid-preview-section prominent">
+        <div class="grid-preview" [style]="getGridPreviewContainerStyles()">
           @for (cell of getPreviewCells(); track cell.index) {
             <div
               class="preview-cell"
               [class.occupied]="cell.childIndex !== null"
               [class.selected]="cell.childIndex !== null && expandedChildIndex() === cell.childIndex"
-              [style.grid-column]="cell.gridColumn"
-              [style.grid-row]="cell.gridRow"
+              [style]="cell.styles"
               (click)="cell.childIndex !== null && toggleChildSettings(cell.childIndex)">
               @if (cell.childIndex !== null) {
                 <span class="cell-label">#{{ cell.childIndex + 1 }}</span>
@@ -145,16 +130,77 @@ interface BlockOption {
             }
           }
         </div>
-        <div class="preview-info">
-          <span>{{ config.columns }} columns</span>
-          <span>{{ getPreviewRowCount() }} rows</span>
-          <span>{{ config.children.length }} blocks</span>
+        <div class="preview-stats">
+          <span class="stat"><strong>{{ config.columns }}</strong> cols</span>
+          <span class="stat-separator">•</span>
+          <span class="stat"><strong>{{ getPreviewRowCount() }}</strong> rows</span>
+          <span class="stat-separator">•</span>
+          <span class="stat"><strong>{{ config.children.length }}</strong> blocks</span>
+        </div>
         </div>
       </div>
 
-      <!-- Children Management -->
-      <div class="children-section">
-        <h5>Grid Children</h5>
+      <!-- Gap & Alignment Section -->
+      <div class="section-card">
+        <div class="section-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7"/>
+            <rect x="14" y="3" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/>
+          </svg>
+          <span>Gap & Alignment</span>
+        </div>
+        <div class="settings-grid">
+          <div class="setting-group compact">
+            <label>Column Gap</label>
+            <div class="button-group">
+              <button type="button" class="option-btn" [class.active]="config.columnGap === 'none'" (click)="setGap('columnGap', 'none')">0</button>
+              <button type="button" class="option-btn" [class.active]="config.columnGap === 'small'" (click)="setGap('columnGap', 'small')">S</button>
+              <button type="button" class="option-btn" [class.active]="config.columnGap === 'medium'" (click)="setGap('columnGap', 'medium')">M</button>
+              <button type="button" class="option-btn" [class.active]="config.columnGap === 'large'" (click)="setGap('columnGap', 'large')">L</button>
+            </div>
+          </div>
+          <div class="setting-group compact">
+            <label>Row Gap</label>
+            <div class="button-group">
+              <button type="button" class="option-btn" [class.active]="config.rowGap === 'none'" (click)="setGap('rowGap', 'none')">0</button>
+              <button type="button" class="option-btn" [class.active]="config.rowGap === 'small'" (click)="setGap('rowGap', 'small')">S</button>
+              <button type="button" class="option-btn" [class.active]="config.rowGap === 'medium'" (click)="setGap('rowGap', 'medium')">M</button>
+              <button type="button" class="option-btn" [class.active]="config.rowGap === 'large'" (click)="setGap('rowGap', 'large')">L</button>
+            </div>
+          </div>
+          <div class="setting-group compact">
+            <label>Vertical Align</label>
+            <div class="button-group">
+              <button type="button" class="option-btn" [class.active]="config.alignItems === 'stretch'" (click)="setAlign('alignItems', 'stretch')">Fill</button>
+              <button type="button" class="option-btn" [class.active]="config.alignItems === 'start'" (click)="setAlign('alignItems', 'start')">Top</button>
+              <button type="button" class="option-btn" [class.active]="config.alignItems === 'center'" (click)="setAlign('alignItems', 'center')">Mid</button>
+              <button type="button" class="option-btn" [class.active]="config.alignItems === 'end'" (click)="setAlign('alignItems', 'end')">End</button>
+            </div>
+          </div>
+          <div class="setting-group compact">
+            <label>Horizontal Align</label>
+            <div class="button-group">
+              <button type="button" class="option-btn" [class.active]="config.justifyItems === 'stretch'" (click)="setAlign('justifyItems', 'stretch')">Fill</button>
+              <button type="button" class="option-btn" [class.active]="config.justifyItems === 'start'" (click)="setAlign('justifyItems', 'start')">Left</button>
+              <button type="button" class="option-btn" [class.active]="config.justifyItems === 'center'" (click)="setAlign('justifyItems', 'center')">Mid</button>
+              <button type="button" class="option-btn" [class.active]="config.justifyItems === 'end'" (click)="setAlign('justifyItems', 'end')">Right</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Children Management Section -->
+      <div class="section-card">
+        <div class="section-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <line x1="3" y1="9" x2="21" y2="9"/>
+            <line x1="9" y1="21" x2="9" y2="9"/>
+          </svg>
+          <span>Grid Children</span>
+        </div>
 
         <!-- Add Child Block - Button Grid -->
         <div class="add-child">
@@ -203,47 +249,73 @@ interface BlockOption {
                   </div>
                 </div>
 
-                <div class="child-placement">
-                  <div class="placement-row">
-                    <label>Column</label>
-                    <input
-                      type="number"
-                      class="mini-input"
-                      [ngModel]="child.gridColumnStart || null"
-                      (ngModelChange)="updateChildPlacement(i, 'gridColumnStart', $event)"
-                      min="1"
-                      [max]="config.columns"
-                      placeholder="Auto">
+                <!-- Visual Grid Placement & Size - Combined View -->
+                <div class="visual-placement-combined">
+                  <div class="placement-header">
+                    <span class="placement-info">
+                      Position: <strong>Col {{ child.gridColumnStart || 1 }}, Row {{ child.gridRowStart || 1 }}</strong>
+                    </span>
+                    <span class="placement-info">
+                      Size: <strong>{{ child.columnSpan || 1 }} × {{ child.rowSpan || 1 }}</strong>
+                    </span>
                   </div>
-                  <div class="placement-row">
-                    <label>Row</label>
-                    <input
-                      type="number"
-                      class="mini-input"
-                      [ngModel]="child.gridRowStart || null"
-                      (ngModelChange)="updateChildPlacement(i, 'gridRowStart', $event)"
-                      min="1"
-                      placeholder="Auto">
+
+                  <div class="combined-grid"
+                       [style]="getCombinedGridContainerStyles()">
+                    @for (cell of getCombinedGridCells(i); track cell.col + '-' + cell.row) {
+                      <div
+                        class="combined-cell"
+                        [class.is-block]="cell.isPartOfBlock"
+                        [class.is-start]="cell.isStart"
+                        [class.is-other-block]="cell.isOtherBlock"
+                        [class.has-right]="cell.hasRight"
+                        [class.has-left]="cell.hasLeft"
+                        [class.has-top]="cell.hasTop"
+                        [class.has-bottom]="cell.hasBottom"
+                        [style]="{'grid-column': cell.col, 'grid-row': cell.row}"
+                        (click)="onCombinedCellClick(i, cell.col, cell.row)"
+                        [title]="getCellTooltip(cell)">
+                        @if (cell.isPartOfBlock) {
+                          <span class="block-number" [class.start]="cell.isStart">#{{ i + 1 }}</span>
+                        }
+                        @if (cell.isOtherBlock) {
+                          <span class="other-block-number" [class.start]="cell.otherBlockStart">#{{ cell.otherBlockIndex! + 1 }}</span>
+                        }
+                      </div>
+                    }
                   </div>
-                  <div class="placement-row">
-                    <label>Col Span</label>
-                    <input
-                      type="number"
-                      class="mini-input"
-                      [ngModel]="child.columnSpan || 1"
-                      (ngModelChange)="updateChildPlacement(i, 'columnSpan', $event)"
-                      min="1"
-                      [max]="config.columns">
+
+                  <div class="placement-controls">
+                    <div class="control-group">
+                      <label>Width</label>
+                      <div class="control-buttons">
+                        <button
+                          class="ctrl-btn"
+                          (click)="adjustChildSpan(i, 'columnSpan', -1)"
+                          [disabled]="(child.columnSpan || 1) <= 1">−</button>
+                        <span class="ctrl-value">{{ child.columnSpan || 1 }}</span>
+                        <button
+                          class="ctrl-btn"
+                          (click)="adjustChildSpan(i, 'columnSpan', 1)"
+                          [disabled]="!canIncreaseSpan(i, 'columnSpan')">+</button>
+                      </div>
+                    </div>
+                    <div class="control-group">
+                      <label>Height</label>
+                      <div class="control-buttons">
+                        <button
+                          class="ctrl-btn"
+                          (click)="adjustChildSpan(i, 'rowSpan', -1)"
+                          [disabled]="(child.rowSpan || 1) <= 1">−</button>
+                        <span class="ctrl-value">{{ child.rowSpan || 1 }}</span>
+                        <button
+                          class="ctrl-btn"
+                          (click)="adjustChildSpan(i, 'rowSpan', 1)"
+                          [disabled]="!canIncreaseSpan(i, 'rowSpan')">+</button>
+                      </div>
+                    </div>
                   </div>
-                  <div class="placement-row">
-                    <label>Row Span</label>
-                    <input
-                      type="number"
-                      class="mini-input"
-                      [ngModel]="child.rowSpan || 1"
-                      (ngModelChange)="updateChildPlacement(i, 'rowSpan', $event)"
-                      min="1">
-                  </div>
+                  <div class="placement-hint">Click empty cell to move block, use +/− to resize</div>
                 </div>
 
                 <!-- Expanded Child Settings -->
@@ -253,7 +325,8 @@ interface BlockOption {
                       @case ('hero') {
                         <app-hero-block-settings
                           [block]="child.block"
-                          (blockChange)="onChildBlockUpdate(i, $event)">
+                          (blockChange)="onChildBlockUpdate(i, $event)"
+                          (assetSelectorVisibilityChange)="onChildAssetSelectorVisibilityChange($event)">
                         </app-hero-block-settings>
                       }
                       @case ('text-content') {
@@ -265,7 +338,8 @@ interface BlockOption {
                       @case ('image-gallery') {
                         <app-gallery-block-settings
                           [block]="child.block"
-                          (blockChange)="onChildBlockUpdate(i, $event)">
+                          (blockChange)="onChildBlockUpdate(i, $event)"
+                          (assetSelectorVisibilityChange)="onChildAssetSelectorVisibilityChange($event)">
                         </app-gallery-block-settings>
                       }
                       @case ('cta') {
@@ -277,7 +351,8 @@ interface BlockOption {
                       @case ('video') {
                         <app-video-block-settings
                           [block]="child.block"
-                          (blockChange)="onChildBlockUpdate(i, $event)">
+                          (blockChange)="onChildBlockUpdate(i, $event)"
+                          (assetSelectorVisibilityChange)="onChildAssetSelectorVisibilityChange($event)">
                         </app-video-block-settings>
                       }
                       @case ('spacer') {
@@ -310,11 +385,247 @@ interface BlockOption {
           </div>
         }
       </div>
-    </div>
   `,
   styles: [`
     .block-settings-form {
       padding: 0;
+    }
+
+    /* Sticky Header Container */
+    .grid-sticky-header {
+      position: sticky;
+      top: -2rem;
+      z-index: 10;
+      background: var(--bg-sidebar, #1a0a2e);
+      margin: -1rem -1rem 1.5rem -1rem;
+      padding: 1rem 1rem 1.25rem 1rem;
+      border-bottom: 1px solid rgba(192, 132, 252, 0.3);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Grid Dimensions Hero Section */
+    .grid-dimensions-hero {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 1.25rem;
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(139, 92, 246, 0.1));
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      border-radius: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .dimension-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+      flex: 1;
+      max-width: 140px;
+    }
+
+    .dimension-visual {
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      .dimension-icon {
+        width: 100%;
+        height: 100%;
+        color: var(--primary-purple);
+      }
+    }
+
+    .dimension-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .dimension-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+    }
+
+    .dimension-stepper {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(15, 10, 25, 0.6);
+      border: 1px solid rgba(192, 132, 252, 0.2);
+      border-radius: 8px;
+      padding: 0.25rem;
+
+      .stepper-btn {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        background: transparent;
+        border: none;
+        border-radius: 6px;
+        color: var(--light-purple);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+
+        svg {
+          width: 16px;
+          height: 16px;
+        }
+
+        &:hover:not(:disabled) {
+          background: rgba(192, 132, 252, 0.2);
+          color: var(--primary-purple);
+        }
+
+        &:disabled {
+          opacity: 0.3;
+          cursor: not-allowed;
+        }
+      }
+
+      .dimension-value {
+        min-width: 36px;
+        text-align: center;
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--light-purple);
+
+        &.auto {
+          font-size: 0.85rem;
+          color: var(--text-muted);
+        }
+      }
+    }
+
+    .dimension-separator {
+      font-size: 1.5rem;
+      font-weight: 300;
+      color: var(--text-muted);
+      opacity: 0.5;
+    }
+
+    /* Prominent Grid Preview (inside sticky header) */
+    .grid-preview-section.prominent {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+      margin-bottom: 0;
+
+      .preview-stats {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+
+        .stat {
+          strong {
+            color: var(--light-purple);
+          }
+        }
+
+        .stat-separator {
+          opacity: 0.4;
+        }
+      }
+    }
+
+    /* Section Cards */
+    .section-card {
+      padding: 1rem;
+      background: linear-gradient(135deg, rgba(20, 10, 35, 0.85), rgba(30, 15, 50, 0.75));
+      border: 1px solid rgba(192, 132, 252, 0.3);
+      border-radius: 12px;
+      margin-bottom: 1rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(192, 132, 252, 0.1);
+    }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.875rem;
+      padding-bottom: 0.625rem;
+      border-bottom: 1px solid rgba(192, 132, 252, 0.2);
+
+      svg {
+        width: 18px;
+        height: 18px;
+        color: var(--primary-purple);
+      }
+
+      span {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--light-purple);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .setting-group.compact {
+      margin-bottom: 0;
+
+      label {
+        display: block;
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: var(--text-muted);
+        margin-bottom: 0.35rem;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+      }
+    }
+
+    .button-group {
+      display: flex;
+      gap: 2px;
+      background: rgba(10, 5, 20, 0.6);
+      padding: 3px;
+      border-radius: 6px;
+      border: 1px solid rgba(192, 132, 252, 0.15);
+    }
+
+    .option-btn {
+      flex: 1;
+      padding: 0.4rem 0.3rem;
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+
+      &:hover {
+        background: rgba(192, 132, 252, 0.15);
+        color: var(--light-purple);
+      }
+
+      &.active {
+        background: var(--primary-purple);
+        color: white;
+        box-shadow: 0 2px 4px rgba(139, 92, 246, 0.3);
+      }
     }
 
     h4 {
@@ -324,14 +635,6 @@ interface BlockOption {
       margin: 0 0 1.5rem 0;
     }
 
-    h5 {
-      color: var(--light-purple);
-      font-size: 0.9rem;
-      font-weight: 500;
-      margin: 1.5rem 0 1rem 0;
-      padding-top: 1rem;
-      border-top: 1px solid rgba(192, 132, 252, 0.2);
-    }
 
     .setting-group {
       margin-bottom: 1.25rem;
@@ -514,10 +817,6 @@ interface BlockOption {
       }
     }
 
-    .children-section {
-      margin-top: 1rem;
-    }
-
     .add-child {
       margin-bottom: 1rem;
 
@@ -661,44 +960,322 @@ interface BlockOption {
         }
       }
 
-      .child-placement {
+      /* Visual Placement & Size Picker */
+      .visual-placement {
+        display: flex;
+        gap: 1rem;
+        padding: 0.75rem;
+        background: rgba(15, 10, 25, 0.4);
+        border-radius: 8px;
+        margin-top: 0.5rem;
+      }
+
+      .placement-section,
+      .size-section {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .section-label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+
+        .label-text {
+          font-size: 0.7rem;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          color: var(--text-muted);
+        }
+
+        .label-value {
+          font-size: 0.75rem;
+          font-weight: 500;
+          color: var(--primary-purple);
+        }
+      }
+
+      .position-grid,
+      .size-grid {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.5rem 1rem;
+        gap: 2px;
+        background: rgba(192, 132, 252, 0.1);
+        padding: 2px;
+        border-radius: 4px;
+      }
 
-        .placement-row {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
+      .position-cell,
+      .size-cell {
+        aspect-ratio: 1;
+        min-height: 18px;
+        max-height: 24px;
+        background: rgba(30, 20, 40, 0.8);
+        border: 1px solid rgba(192, 132, 252, 0.15);
+        border-radius: 2px;
+        cursor: pointer;
+        transition: all 0.1s ease;
 
-          label {
-            color: var(--text-muted);
-            font-size: 0.7rem;
-            white-space: nowrap;
-            min-width: 45px;
+        &:hover:not(.disabled) {
+          background: rgba(192, 132, 252, 0.3);
+          border-color: rgba(192, 132, 252, 0.5);
+        }
+
+        &.active {
+          background: var(--primary-purple);
+          border-color: var(--primary-purple);
+        }
+      }
+
+      .size-cell {
+        &.in-selection {
+          background: rgba(168, 85, 247, 0.4);
+          border-color: rgba(168, 85, 247, 0.6);
+        }
+
+        &.disabled {
+          opacity: 0.25;
+          cursor: not-allowed;
+        }
+      }
+
+      .size-hint {
+        font-size: 0.6rem;
+        color: var(--text-muted);
+        opacity: 0.6;
+        text-align: center;
+      }
+
+      /* Combined Visual Placement Grid */
+      .visual-placement-combined {
+        margin-top: 0.75rem;
+        padding: 0.75rem;
+        background: rgba(15, 10, 25, 0.5);
+        border-radius: 8px;
+        border: 1px solid rgba(192, 132, 252, 0.15);
+      }
+
+      .placement-header {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid rgba(192, 132, 252, 0.1);
+      }
+
+      .placement-info {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+
+        strong {
+          color: var(--light-purple);
+        }
+      }
+
+      .combined-grid {
+        display: grid;
+        gap: 4px;
+        grid-auto-rows: 1fr;
+        padding: 0.5rem;
+        background: rgba(30, 20, 40, 0.6);
+        border-radius: 6px;
+        margin-bottom: 0.75rem;
+        min-height: 80px;
+      }
+
+      .combined-cell {
+        min-height: 32px;
+        background: rgba(192, 132, 252, 0.08);
+        border: 1px dashed rgba(192, 132, 252, 0.2);
+        border-radius: 3px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.15s ease;
+        position: relative;
+
+        &:hover:not(.is-block):not(.is-other-block) {
+          background: rgba(192, 132, 252, 0.25);
+          border-style: solid;
+          border-color: rgba(192, 132, 252, 0.5);
+        }
+
+        &.is-block {
+          background: rgba(168, 85, 247, 0.4);
+          border: 2px solid var(--primary-purple);
+          border-style: solid;
+          cursor: default;
+
+          // Connecting lines for current block
+          &.has-right::after {
+            content: '';
+            position: absolute;
+            right: -6px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 8px;
+            height: 2px;
+            background: linear-gradient(90deg, var(--primary-purple), rgba(168, 85, 247, 0.3));
+            z-index: 1;
           }
 
-          .mini-input {
-            width: 50px;
-            padding: 0.4rem;
-            background: rgba(15, 10, 25, 0.6);
-            border: 1px solid rgba(192, 132, 252, 0.3);
-            border-radius: 4px;
-            color: var(--light-purple);
-            font-size: 0.85rem;
-            text-align: center;
+          &.has-bottom::before {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 8px;
+            background: linear-gradient(180deg, var(--primary-purple), rgba(168, 85, 247, 0.3));
+            z-index: 1;
+          }
+        }
 
-            &:focus {
-              outline: none;
-              border-color: var(--primary-purple);
-            }
+        &.is-start {
+          background: rgba(168, 85, 247, 0.6);
+        }
 
-            &::placeholder {
-              color: var(--text-muted);
-              font-size: 0.7rem;
+        .block-number {
+          font-size: 0.6rem;
+          font-weight: 600;
+          color: rgba(255, 255, 255, 0.5);
+          z-index: 2;
+
+          &.start {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: white;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+          }
+        }
+
+        &.is-other-block {
+          background: rgba(100, 116, 139, 0.3);
+          border: 1px solid rgba(100, 116, 139, 0.5);
+          border-style: solid;
+
+          &:hover {
+            background: rgba(100, 116, 139, 0.4);
+            border-color: rgba(100, 116, 139, 0.7);
+          }
+
+          // Connecting lines for other blocks
+          &.has-right::after {
+            content: '';
+            position: absolute;
+            right: -6px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 8px;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(100, 116, 139, 0.6), rgba(100, 116, 139, 0.2));
+            z-index: 1;
+          }
+
+          &.has-bottom::before {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 8px;
+            background: linear-gradient(180deg, rgba(100, 116, 139, 0.6), rgba(100, 116, 139, 0.2));
+            z-index: 1;
+          }
+
+          .other-block-number {
+            font-size: 0.55rem;
+            font-weight: 500;
+            color: rgba(148, 163, 184, 0.5);
+            z-index: 2;
+
+            &.start {
+              font-size: 0.6rem;
+              font-weight: 600;
+              color: rgba(148, 163, 184, 0.8);
             }
           }
         }
+      }
+
+      .placement-controls {
+        display: flex;
+        justify-content: center;
+        gap: 1.5rem;
+        padding-top: 0.5rem;
+      }
+
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.35rem;
+
+        label {
+          font-size: 0.7rem;
+          font-weight: 500;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          color: var(--text-muted);
+        }
+      }
+
+      .control-buttons {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: rgba(15, 10, 25, 0.6);
+        border: 1px solid rgba(192, 132, 252, 0.2);
+        border-radius: 6px;
+        padding: 0.2rem;
+      }
+
+      .ctrl-btn {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        background: transparent;
+        border: none;
+        border-radius: 4px;
+        color: var(--light-purple);
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.15s;
+
+        &:hover:not(:disabled) {
+          background: rgba(192, 132, 252, 0.2);
+          color: var(--primary-purple);
+        }
+
+        &:disabled {
+          opacity: 0.3;
+          cursor: not-allowed;
+        }
+      }
+
+      .ctrl-value {
+        min-width: 24px;
+        text-align: center;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--light-purple);
+      }
+
+      .placement-hint {
+        margin-top: 0.5rem;
+        font-size: 0.65rem;
+        color: var(--text-muted);
+        text-align: center;
+        opacity: 0.7;
       }
 
       .child-settings {
@@ -727,6 +1304,7 @@ interface BlockOption {
 export class GridBlockSettingsComponent {
   block = input.required<ContentBlock>();
   blockChange = output<ContentBlock>();
+  assetSelectorVisibilityChange = output<boolean>();
 
   config!: GridBlockConfig;
   expandedChildIndex = signal<number | null>(null);
@@ -781,6 +1359,16 @@ export class GridBlockSettingsComponent {
     }
   }
 
+  setGap(property: 'columnGap' | 'rowGap', value: string) {
+    this.config[property] = value as 'none' | 'small' | 'medium' | 'large';
+    this.emitChanges();
+  }
+
+  setAlign(property: 'alignItems' | 'justifyItems', value: string) {
+    this.config[property] = value as 'stretch' | 'start' | 'center' | 'end';
+    this.emitChanges();
+  }
+
   addChildBlockOfType(type: string) {
     let newBlock: ContentBlock;
     switch (type) {
@@ -812,14 +1400,61 @@ export class GridBlockSettingsComponent {
         return;
     }
 
+    // Calculate the next available position in the grid
+    const position = this.getNextAvailablePosition(1, 1);
+
     const childBlock: GridChildBlock = {
       block: newBlock,
+      gridColumnStart: position.col,
+      gridRowStart: position.row,
       columnSpan: 1,
       rowSpan: 1
     };
 
     this.config.children = [...this.config.children, childBlock];
     this.emitChanges();
+  }
+
+  /**
+   * Find the next available position in the grid for a block of given size
+   */
+  private getNextAvailablePosition(colSpan: number, rowSpan: number): { col: number; row: number } {
+    const rowCount = this.config.rows || this.getPreviewRowCount() + 1;
+
+    // Build occupancy map
+    const occupied = new Set<string>();
+    for (const child of this.config.children) {
+      const colStart = child.gridColumnStart || 1;
+      const rowStart = child.gridRowStart || 1;
+      const cSpan = child.columnSpan || 1;
+      const rSpan = child.rowSpan || 1;
+
+      for (let r = rowStart; r < rowStart + rSpan; r++) {
+        for (let c = colStart; c < colStart + cSpan; c++) {
+          occupied.add(`${c},${r}`);
+        }
+      }
+    }
+
+    // Find first available position
+    for (let row = 1; row <= rowCount + 1; row++) {
+      for (let col = 1; col <= this.config.columns - colSpan + 1; col++) {
+        let fits = true;
+        for (let r = row; r < row + rowSpan && fits; r++) {
+          for (let c = col; c < col + colSpan && fits; c++) {
+            if (occupied.has(`${c},${r}`)) {
+              fits = false;
+            }
+          }
+        }
+        if (fits) {
+          return { col, row };
+        }
+      }
+    }
+
+    // Default to new row if nothing fits
+    return { col: 1, row: rowCount + 1 };
   }
 
   removeChildBlock(index: number) {
@@ -871,6 +1506,10 @@ export class GridBlockSettingsComponent {
     this.emitChanges();
   }
 
+  onChildAssetSelectorVisibilityChange(isOpen: boolean) {
+    this.assetSelectorVisibilityChange.emit(isOpen);
+  }
+
   getBlockTypeName(type: string): string {
     const typeNames: Record<string, string> = {
       'hero': 'Hero',
@@ -899,8 +1538,30 @@ export class GridBlockSettingsComponent {
     return shortNames[type] || type;
   }
 
-  getPreviewCells(): Array<{index: number; childIndex: number | null; gridColumn: string; gridRow: string}> {
-    const cells: Array<{index: number; childIndex: number | null; gridColumn: string; gridRow: string}> = [];
+  /**
+   * Get styles for the main grid preview container
+   */
+  getGridPreviewContainerStyles(): {[key: string]: string} {
+    return {
+      'display': 'grid',
+      'grid-template-columns': `repeat(${this.config.columns}, 1fr)`
+    };
+  }
+
+  /**
+   * Get styles for the combined grid container
+   */
+  getCombinedGridContainerStyles(): {[key: string]: string} {
+    const rows = this.config.rows || this.getPreviewRowCount();
+    return {
+      'display': 'grid',
+      'grid-template-columns': `repeat(${this.config.columns}, 1fr)`,
+      'grid-template-rows': `repeat(${rows}, 1fr)`
+    };
+  }
+
+  getPreviewCells(): Array<{index: number; childIndex: number | null; styles: {[key: string]: string}}> {
+    const cells: Array<{index: number; childIndex: number | null; styles: {[key: string]: string}}> = [];
 
     // Generate cells for each child block
     this.config.children.forEach((child, childIndex) => {
@@ -912,8 +1573,12 @@ export class GridBlockSettingsComponent {
       cells.push({
         index: childIndex,
         childIndex: childIndex,
-        gridColumn: `${colStart} / span ${colSpan}`,
-        gridRow: `${rowStart} / span ${rowSpan}`
+        styles: {
+          'grid-column-start': colStart.toString(),
+          'grid-column-end': `span ${colSpan}`,
+          'grid-row-start': rowStart.toString(),
+          'grid-row-end': `span ${rowSpan}`
+        }
       });
     });
 
@@ -942,6 +1607,198 @@ export class GridBlockSettingsComponent {
     });
 
     return this.config.rows ? Math.max(this.config.rows, maxRow) : maxRow;
+  }
+
+  /**
+   * Get cells for combined grid showing current block's position and size
+   * Also shows other blocks in the grid for context
+   */
+  getCombinedGridCells(childIndex: number): Array<{
+    col: number;
+    row: number;
+    isPartOfBlock: boolean;
+    isStart: boolean;
+    isOtherBlock: boolean;
+    otherBlockStart: boolean;
+    otherBlockIndex: number | null;
+    hasRight: boolean;
+    hasLeft: boolean;
+    hasTop: boolean;
+    hasBottom: boolean;
+  }> {
+    const child = this.config.children[childIndex];
+    const colStart = child.gridColumnStart || 1;
+    const rowStart = child.gridRowStart || 1;
+    const colSpan = child.columnSpan || 1;
+    const rowSpan = child.rowSpan || 1;
+    const colEnd = colStart + colSpan;
+    const rowEnd = rowStart + rowSpan;
+
+    const rowCount = this.config.rows || this.getPreviewRowCount();
+    const cells: Array<{
+      col: number;
+      row: number;
+      isPartOfBlock: boolean;
+      isStart: boolean;
+      isOtherBlock: boolean;
+      otherBlockStart: boolean;
+      otherBlockIndex: number | null;
+      hasRight: boolean;
+      hasLeft: boolean;
+      hasTop: boolean;
+      hasBottom: boolean;
+    }> = [];
+
+    for (let row = 1; row <= rowCount; row++) {
+      for (let col = 1; col <= this.config.columns; col++) {
+        // Check if this cell is part of the current block
+        const isPartOfBlock = col >= colStart && col < colEnd &&
+                              row >= rowStart && row < rowEnd;
+        const isStart = col === colStart && row === rowStart;
+
+        // Calculate adjacency for current block cells
+        let hasRight = false, hasLeft = false, hasTop = false, hasBottom = false;
+        if (isPartOfBlock) {
+          hasRight = (col + 1) < colEnd;
+          hasLeft = col > colStart;
+          hasTop = row > rowStart;
+          hasBottom = (row + 1) < rowEnd;
+        }
+
+        // Check if this cell is part of another block
+        let isOtherBlock = false;
+        let otherBlockStart = false;
+        let otherBlockIndex: number | null = null;
+
+        if (!isPartOfBlock) {
+          for (let i = 0; i < this.config.children.length; i++) {
+            if (i === childIndex) continue;
+            const other = this.config.children[i];
+            const oColStart = other.gridColumnStart || 1;
+            const oRowStart = other.gridRowStart || 1;
+            const oColSpan = other.columnSpan || 1;
+            const oRowSpan = other.rowSpan || 1;
+            const oColEnd = oColStart + oColSpan;
+            const oRowEnd = oRowStart + oRowSpan;
+
+            if (col >= oColStart && col < oColEnd &&
+                row >= oRowStart && row < oRowEnd) {
+              isOtherBlock = true;
+              otherBlockIndex = i;
+              otherBlockStart = col === oColStart && row === oRowStart;
+              // Calculate adjacency for other block cells
+              hasRight = (col + 1) < oColEnd;
+              hasLeft = col > oColStart;
+              hasTop = row > oRowStart;
+              hasBottom = (row + 1) < oRowEnd;
+              break;
+            }
+          }
+        }
+
+        cells.push({
+          col,
+          row,
+          isPartOfBlock,
+          isStart,
+          isOtherBlock,
+          otherBlockStart,
+          otherBlockIndex,
+          hasRight,
+          hasLeft,
+          hasTop,
+          hasBottom
+        });
+      }
+    }
+
+    return cells;
+  }
+
+  /**
+   * Handle click on combined grid cell
+   */
+  onCombinedCellClick(childIndex: number, col: number, row: number) {
+    const cell = this.getCombinedGridCells(childIndex).find(c => c.col === col && c.row === row);
+    if (!cell) return;
+
+    // If clicking on an empty cell, move the block there
+    if (!cell.isPartOfBlock && !cell.isOtherBlock) {
+      this.setChildPosition(childIndex, col, row);
+    }
+    // If clicking on another block, select that block instead
+    else if (cell.isOtherBlock && cell.otherBlockIndex !== null) {
+      this.expandedChildIndex.set(cell.otherBlockIndex);
+    }
+  }
+
+  /**
+   * Get tooltip for a cell
+   */
+  getCellTooltip(cell: { isPartOfBlock: boolean; isStart: boolean; isOtherBlock: boolean; col: number; row: number }): string {
+    if (cell.isPartOfBlock) {
+      return cell.isStart ? 'Current block (start)' : 'Current block';
+    }
+    if (cell.isOtherBlock) {
+      return 'Click to select this block';
+    }
+    return `Click to move block here (Col ${cell.col}, Row ${cell.row})`;
+  }
+
+  /**
+   * Set the child's position in the grid
+   */
+  setChildPosition(childIndex: number, col: number, row: number) {
+    const children = [...this.config.children];
+    const child = { ...children[childIndex] };
+
+    child.gridColumnStart = col;
+    child.gridRowStart = row;
+
+    // Ensure span doesn't exceed grid bounds
+    const maxColSpan = this.config.columns - col + 1;
+    if ((child.columnSpan || 1) > maxColSpan) {
+      child.columnSpan = maxColSpan;
+    }
+
+    children[childIndex] = child;
+    this.config.children = children;
+    this.emitChanges();
+  }
+
+  /**
+   * Adjust child span by delta
+   */
+  adjustChildSpan(childIndex: number, property: 'columnSpan' | 'rowSpan', delta: number) {
+    const children = [...this.config.children];
+    const child = { ...children[childIndex] };
+    const currentValue = child[property] || 1;
+    const newValue = Math.max(1, currentValue + delta);
+
+    if (property === 'columnSpan') {
+      const colStart = child.gridColumnStart || 1;
+      const maxSpan = this.config.columns - colStart + 1;
+      child.columnSpan = Math.min(newValue, maxSpan);
+    } else {
+      child.rowSpan = newValue;
+    }
+
+    children[childIndex] = child;
+    this.config.children = children;
+    this.emitChanges();
+  }
+
+  /**
+   * Check if span can be increased
+   */
+  canIncreaseSpan(childIndex: number, property: 'columnSpan' | 'rowSpan'): boolean {
+    const child = this.config.children[childIndex];
+    if (property === 'columnSpan') {
+      const colStart = child.gridColumnStart || 1;
+      const currentSpan = child.columnSpan || 1;
+      return colStart + currentSpan <= this.config.columns;
+    }
+    return true; // Row span can always increase
   }
 
   emitChanges() {

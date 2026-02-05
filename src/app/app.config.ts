@@ -1,5 +1,5 @@
 import { ApplicationConfig, APP_INITIALIZER, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection } from '@angular/core';
-import { provideRouter, withHashLocation, withRouterConfig, withInMemoryScrolling } from '@angular/router';
+import { provideRouter, withRouterConfig, withInMemoryScrolling } from '@angular/router';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { provideFirebaseApp, initializeApp } from '@angular/fire/app';
@@ -28,7 +28,6 @@ export const appConfig: ApplicationConfig = {
     UserTrackingService,
     provideAnimations(),
     provideRouter(routes,
-      withHashLocation(),
       withRouterConfig({
         onSameUrlNavigation: 'reload'
       }),

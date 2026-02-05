@@ -64,11 +64,52 @@ import { Invoice, PRICING, TIER_INFO } from '../../models/payment.model';
                   {{ tierInfo[paymentService.subscriptionTier()].name }}
                 </span>
                 <span class="plan-price">
-                  {{ pricing[paymentService.subscriptionTier()].monthlyDisplay }}/mo
+                  @if (hasDiscount()) {
+                    <span class="original-price">{{ pricing[paymentService.subscriptionTier()].monthlyDisplay }}</span>
+                    <span class="discounted-price">{{ discountedPrice() }}/mo</span>
+                  } @else {
+                    {{ pricing[paymentService.subscriptionTier()].monthlyDisplay }}/mo
+                  }
                 </span>
               </div>
               <p class="plan-description">{{ tierInfo[paymentService.subscriptionTier()].description }}</p>
             </div>
+
+            <!-- Active Discount Banner -->
+            @if (hasDiscount()) {
+              <div class="discount-banner">
+                <div class="discount-banner-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                    <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                  </svg>
+                </div>
+                <div class="discount-banner-content">
+                  <div class="discount-banner-title">
+                    <span class="discount-name">{{ paymentService.subscription()?.discount?.couponName }}</span>
+                    <span class="discount-amount-badge">
+                      @if (paymentService.subscription()?.discount?.percentOff) {
+                        {{ paymentService.subscription()?.discount?.percentOff }}% off
+                      } @else if (paymentService.subscription()?.discount?.amountOff) {
+                        {{ paymentService.formatAmount(paymentService.subscription()?.discount?.amountOff || 0, paymentService.subscription()?.discount?.currency || 'usd') }} off
+                      }
+                    </span>
+                  </div>
+                  <div class="discount-banner-details">
+                    @if (paymentService.subscription()?.discount?.promotionCode) {
+                      <span class="promo-code-badge">{{ paymentService.subscription()?.discount?.promotionCode }}</span>
+                    }
+                    <span class="discount-duration">
+                      @switch (paymentService.subscription()?.discount?.duration) {
+                        @case ('forever') { Applied forever }
+                        @case ('once') { One-time discount }
+                        @case ('repeating') { {{ paymentService.subscription()?.discount?.durationInMonths }} months remaining }
+                      }
+                    </span>
+                  </div>
+                </div>
+              </div>
+            }
 
             <div class="plan-details">
               @if (paymentService.isTrialing()) {
@@ -487,11 +528,107 @@ import { Invoice, PRICING, TIER_INFO } from '../../models/payment.model';
       color: #e6d7ff;
       font-size: 1.25rem;
       font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .original-price {
+      color: #8e7fa5;
+      text-decoration: line-through;
+      font-size: 1rem;
+      font-weight: 400;
+    }
+
+    .discounted-price {
+      color: #4ade80;
+      font-weight: 700;
     }
 
     .plan-description {
       color: #b8a9d1;
       margin: 0;
+    }
+
+    /* Discount Banner */
+    .discount-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(16, 185, 129, 0.1));
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 10px;
+      margin: 1rem 0;
+    }
+
+    .discount-banner-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      background: rgba(34, 197, 94, 0.2);
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .discount-banner-icon svg {
+      color: #4ade80;
+    }
+
+    .discount-banner-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .discount-banner-title {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.5rem;
+    }
+
+    .discount-name {
+      font-weight: 600;
+      color: #4ade80;
+      font-size: 1rem;
+    }
+
+    .discount-amount-badge {
+      display: inline-block;
+      padding: 0.25rem 0.6rem;
+      background: rgba(34, 197, 94, 0.2);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #4ade80;
+    }
+
+    .discount-banner-details {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .promo-code-badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      background: rgba(192, 132, 252, 0.15);
+      border: 1px solid rgba(192, 132, 252, 0.3);
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: #c084fc;
+      font-family: monospace;
+    }
+
+    .discount-duration {
+      font-size: 0.85rem;
+      color: #b8a9d1;
     }
 
     .plan-details {
@@ -944,6 +1081,7 @@ export class BillingAdminComponent implements OnInit {
   invoices = signal<Invoice[]>([]);
   loadingInvoices = signal(false);
   showCancelModal = signal(false);
+  private syncedOnce = false;
 
   tierInfo = TIER_INFO;
   pricing = PRICING;
@@ -960,7 +1098,43 @@ export class BillingAdminComponent implements OnInit {
     return tiers.slice(currentIndex + 1);
   });
 
-  ngOnInit() {
+  hasDiscount = computed(() => {
+    const discount = this.paymentService.subscription()?.discount;
+    return !!discount;
+  });
+
+  discountedPrice = computed(() => {
+    const discount = this.paymentService.subscription()?.discount;
+    const tier = this.paymentService.subscriptionTier();
+    const basePrice = this.pricing[tier].monthly; // price in cents
+
+    if (!discount) {
+      return this.formatPrice(basePrice);
+    }
+
+    let discountedAmount = basePrice;
+
+    if (discount.percentOff) {
+      discountedAmount = basePrice * (1 - discount.percentOff / 100);
+    } else if (discount.amountOff) {
+      discountedAmount = Math.max(0, basePrice - discount.amountOff);
+    }
+
+    return this.formatPrice(Math.round(discountedAmount));
+  });
+
+  private formatPrice(cents: number): string {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(cents / 100);
+  }
+
+  async ngOnInit() {
+    // Refresh tenant data to ensure we have the latest subscription info (including discounts)
+    await this.tenantService.refreshTenant();
     this.loadInvoices();
   }
 
@@ -971,8 +1145,30 @@ export class BillingAdminComponent implements OnInit {
     this.loadingInvoices.set(true);
     this.paymentService.getInvoices(tenant.id, 20).subscribe({
       next: (invoices) => {
-        this.invoices.set(invoices);
-        this.loadingInvoices.set(false);
+        if (invoices.length === 0 && !this.syncedOnce && tenant.stripe?.customerId) {
+          // Auto-sync from Stripe if no invoices found
+          this.syncedOnce = true;
+          this.paymentService.syncInvoicesFromStripe(tenant.id).subscribe({
+            next: (result) => {
+              if (result.invoiceCount > 0) {
+                // Reload after sync
+                this.paymentService.getInvoices(tenant.id, 20).subscribe({
+                  next: (syncedInvoices) => {
+                    this.invoices.set(syncedInvoices);
+                    this.loadingInvoices.set(false);
+                  },
+                  error: () => this.loadingInvoices.set(false)
+                });
+              } else {
+                this.loadingInvoices.set(false);
+              }
+            },
+            error: () => this.loadingInvoices.set(false)
+          });
+        } else {
+          this.invoices.set(invoices);
+          this.loadingInvoices.set(false);
+        }
       },
       error: () => {
         this.loadingInvoices.set(false);
@@ -1022,12 +1218,33 @@ export class BillingAdminComponent implements OnInit {
     });
   }
 
-  formatDate(date: Date | { toDate: () => Date } | null | undefined): string {
+  formatDate(date: Date | { toDate: () => Date } | { _seconds: number } | null | undefined): string {
     if (!date) return 'N/A';
-    // Handle Firestore Timestamp
-    const dateObj = typeof (date as any).toDate === 'function'
-      ? (date as any).toDate()
-      : date as Date;
+
+    let dateObj: Date;
+
+    // Handle Firestore Timestamp with toDate() method
+    if (typeof (date as any).toDate === 'function') {
+      dateObj = (date as any).toDate();
+    }
+    // Handle serialized Firestore Timestamp from Cloud Functions ({_seconds, _nanoseconds})
+    else if (typeof (date as any)._seconds === 'number') {
+      dateObj = new Date((date as any)._seconds * 1000);
+    }
+    // Handle seconds-based timestamp (number)
+    else if (typeof date === 'number') {
+      dateObj = new Date(date * 1000);
+    }
+    // Handle Date object or ISO string
+    else {
+      dateObj = new Date(date as any);
+    }
+
+    // Validate the date
+    if (isNaN(dateObj.getTime())) {
+      return 'N/A';
+    }
+
     return new Intl.DateTimeFormat('en-US', {
       month: 'short',
       day: 'numeric',

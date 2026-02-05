@@ -1,37 +1,87 @@
 rules_version = '2';
-
-// Firebase Storage Security Rules
 service firebase.storage {
   match /b/{bucket}/o {
-
     // Helper function to check if user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Assets folder - used for site assets (images, videos, documents)
-    // - Authenticated users (admins) can upload and manage assets
-    // - Public read access to allow assets to be displayed on the website
-    match /assets/{allPaths=**} {
-      // Anyone can read assets (needed for public display)
-      allow read: if true;
-
-      // Only authenticated users can write (upload/update/delete)
-      allow write: if isAuthenticated();
+    // Helper function to check if file is an image
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
     }
 
-    // Personal galleries folder - used for client gallery images
-    // - Authenticated users (admins) can upload and manage gallery images
-    // - Public read access to allow gallery images to be displayed
-    match /personal-galleries/{allPaths=**} {
-      // Anyone can read gallery images
-      allow read: if true;
-
-      // Only authenticated users can write
-      allow write: if isAuthenticated();
+    // Helper function to check file size (max 10MB)
+    function isValidSize() {
+      return request.resource.size < 10 * 1024 * 1024;
     }
 
-    // Default deny for all other paths
+    // Helper function to check delivery file size (max 50MB)
+    function isValidDeliverySize() {
+      return request.resource.size < 50 * 1024 * 1024;
+    }
+
+    // Delivery files - Full-size originals for client downloads
+    // Public read access (access control via Firestore share token validation)
+    // 50MB file size limit for high-resolution originals
+    match /tenants/{tenantId}/galleries/{galleryId}/deliveries/{filename} {
+      // Public read for client downloads
+      allow read: if true;
+
+      // Authenticated users can upload/update delivery files (50MB limit)
+      allow create, update: if isAuthenticated()
+                            && isImage()
+                            && isValidDeliverySize();
+
+      // Authenticated users can delete delivery files
+      allow delete: if isAuthenticated();
+    }
+
+    // Gallery images - public read for shared gallery display
+    // Access control is handled via Firestore share token validation
+    match /tenants/{tenantId}/galleries/{galleryId}/images/{filename} {
+      // Public read for shared gallery display
+      allow read: if true;
+
+      // Authenticated users can upload/update gallery images
+      allow create, update: if isAuthenticated()
+                            && isImage()
+                            && isValidSize();
+
+      // Authenticated users can delete gallery images
+      allow delete: if isAuthenticated();
+    }
+
+    // Portfolio images - public read for gallery display
+    match /tenants/{tenantId}/portfolio/{allPaths=**} {
+      // Public read for gallery display
+      allow read: if true;
+
+      // Authenticated users can upload/update/delete
+      allow create, update: if isAuthenticated()
+                            && isImage()
+                            && isValidSize();
+      allow delete: if isAuthenticated();
+    }
+
+    // Tenant-specific storage paths (general - excludes portfolio and deliveries)
+    match /tenants/{tenantId}/{allPaths=**} {
+      // Allow read access to authenticated users
+      // (In production, you might want to verify tenant membership)
+      allow read: if isAuthenticated();
+
+      // Allow create/update for authenticated users uploading images
+      // The app validates tenant membership before uploading
+      allow create, update: if isAuthenticated()
+                            && isImage()
+                            && isValidSize();
+
+      // Allow delete for authenticated users
+      // The app validates tenant membership before deleting
+      allow delete: if isAuthenticated();
+    }
+
+    // Default: deny all other access
     match /{allPaths=**} {
       allow read, write: if false;
     }

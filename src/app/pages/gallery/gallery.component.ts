@@ -1,10 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, signal, ChangeDetectorRef, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ImageService } from '../../services/image.service';
 import { AnalyticsService } from '../../services/analytics.service';
 import { PortfolioAdminService } from '../../services/portfolio-admin.service';
-import { PortfolioImage, PortfolioCategory } from '../../models/gallery.model';
+import { GalleryCategoryService } from '../../services/gallery-category.service';
+import { ThemeService } from '../../services/theme.service';
+import { PortfolioImage, PortfolioCategory, GalleryCategory, GalleryLayoutConfig } from '../../models/gallery.model';
+import { getThumbnailUrl } from '../../utils/thumbnail.utils';
 
 interface GalleryImage {
   id: string;
@@ -12,6 +15,7 @@ interface GalleryImage {
   category: string;
   description: string;
   imageUrl: string;
+  thumbnailUrl?: string;
   featured: boolean;
 }
 
@@ -31,12 +35,12 @@ interface GalleryImage {
       <section class="gallery-filters">
         <div class="container">
           <div class="filter-buttons">
-            @for (category of categories; track category) {
-              <button 
-                class="filter-btn" 
-                [class.active]="selectedCategory === category"
-                (click)="filterGallery(category)">
-                {{ category }}
+            @for (category of categories(); track category.id) {
+              <button
+                class="filter-btn"
+                [class.active]="selectedCategory() === category.id"
+                (click)="filterGallery(category.id)">
+                {{ category.name }}
               </button>
             }
           </div>
@@ -45,7 +49,7 @@ interface GalleryImage {
 
       <section class="gallery-grid">
         <div class="container">
-          <div class="grid">
+          <div class="grid" [class]="gridClasses()">
             @for (image of filteredImages; track trackByImageId($index, image); let i = $index) {
               <div
                 class="gallery-item"
@@ -53,12 +57,12 @@ interface GalleryImage {
                 (click)="openLightbox(i)">
                 <div class="image-container">
                   <img
-                    [src]="image.imageUrl"
+                    [src]="image.thumbnailUrl || getThumbUrl(image.imageUrl)"
                     [alt]="image.title"
                     class="gallery-image"
                     loading="lazy"
                     decoding="async"
-                    (error)="onImageError($event)"
+                    (error)="onThumbError($event, image.imageUrl)"
                     (load)="onImageLoad($event)">
                   <div class="image-overlay">
                     <h3>{{ image.title }}</h3>
@@ -140,34 +144,51 @@ interface GalleryImage {
   styleUrls: ['./gallery.component.scss']
 })
 export class GalleryComponent implements OnInit {
-  selectedCategory = 'Events';
-  categories = [
-    'Events',
-    'Family Portraits',
-    'Headshots',
-    'Holiday Mini Sessions',
-    'Newborns',
-    'Seniors',
-    'Sports',
-    'Babies & Children'
-  ];
+  private cdr = inject(ChangeDetectorRef);
+  private themeService = inject(ThemeService);
 
-  // Mapping of display categories to folder names
-  private categoryFolderMap: { [key: string]: string } = {
-    'Babies & Children': 'BabiesChildren',
-    'Events': 'Events',
-    'Family Portraits': 'FamilyPortraits',
-    'Headshots': 'Headshots',
-    'Holiday Mini Sessions': 'HolidayMiniSessions',
-    'Newborns': 'Newborns',
-    'Seniors': 'Seniors',
-    'Sports': 'Sports'
+  selectedCategory = signal('');
+  categories = signal<GalleryCategory[]>([]);
+
+  /** Default portfolio layout configuration */
+  private defaultLayout: GalleryLayoutConfig = {
+    type: 'masonry',
+    columns: 3,
+    spacing: 'small',
+    borderRadius: 'small',
   };
+
+  /** Get portfolio layout from tenant theme, with defaults */
+  portfolioLayout = computed(() => {
+    const theme = this.themeService.currentTheme();
+    return theme?.portfolioLayout ?? this.defaultLayout;
+  });
+
+  /** Generate CSS classes for the grid based on layout settings */
+  gridClasses = computed(() => {
+    const layout = this.portfolioLayout();
+    const classes: string[] = [];
+
+    // Layout type
+    classes.push(`layout-${layout.type}`);
+
+    // Columns
+    classes.push(`columns-${layout.columns}`);
+
+    // Spacing
+    classes.push(`spacing-${layout.spacing}`);
+
+    // Border radius
+    classes.push(`radius-${layout.borderRadius}`);
+
+    return classes.join(' ');
+  });
 
   constructor(
     public imageService: ImageService,
     private analytics: AnalyticsService,
-    private portfolioService: PortfolioAdminService
+    private portfolioService: PortfolioAdminService,
+    private categoryService: GalleryCategoryService
   ) {}
 
   allImages: GalleryImage[] = [];
@@ -182,9 +203,18 @@ export class GalleryComponent implements OnInit {
   showLightbox = false;
   currentLightboxIndex = 0;
 
-  ngOnInit() {
+  async ngOnInit() {
     this.analytics.trackPageView('gallery');
+    await this.loadCategories();
     this.loadGalleryImagesFromFirestore();
+  }
+
+  /**
+   * Load portfolio categories from category service
+   */
+  private async loadCategories(): Promise<void> {
+    await this.categoryService.loadCategories();
+    this.categories.set(this.categoryService.activeCategories());
   }
 
   trackNavigation(destination: string) {
@@ -204,61 +234,58 @@ export class GalleryComponent implements OnInit {
     }).subscribe({
       next: (portfolioImages: PortfolioImage[]) => {
         // Convert PortfolioImage to GalleryImage format
-        this.allImages = portfolioImages.map((img, index) => ({
+        // Store category ID for filtering, display name for UI
+        this.allImages = portfolioImages.map((img) => ({
           id: img.id,
-          title: img.caption || `${this.getCategoryDisplayName(img.category)}`,
-          category: this.getCategoryDisplayName(img.category),
+          title: img.caption || this.getCategoryDisplayName(img.category),
+          category: img.category, // Store the category ID
           description: img.caption || `${this.getCategoryDisplayName(img.category)} photography`,
-          imageUrl: img.url, // Using the full URL from Firestore
-          featured: false // Will be set after filtering
+          imageUrl: img.url,
+          thumbnailUrl: img.thumbnailUrl,
+          featured: false
         }));
 
-        // Initialize with first category from categories array that has images
+        // Initialize with first category that has images
         if (this.allImages.length > 0) {
-          // Find first category from our categories array that has images
-          const firstCategoryWithImages = this.categories.find(cat =>
-            this.allImages.some(img => img.category === cat)
+          const cats = this.categories();
+          const firstCategoryWithImages = cats.find(cat =>
+            this.allImages.some(img => img.category === cat.id)
           );
 
           if (firstCategoryWithImages) {
-            this.filterGallery(firstCategoryWithImages);
+            this.filterGallery(firstCategoryWithImages.id);
           } else {
-            // Fallback to first image's category if none match
+            // Fallback to first image's category
             this.filterGallery(this.allImages[0].category);
           }
-        } else {
-          // If no images in Firestore, default to Events
-          this.filterGallery('Events');
+        } else if (this.categories().length > 0) {
+          // No images, default to first category
+          this.filterGallery(this.categories()[0].id);
         }
+        // Trigger change detection to avoid ExpressionChangedAfterItHasBeenCheckedError
+        this.cdr.detectChanges();
       },
       error: (error) => {
         console.error('Error loading portfolio images:', error);
-        // Fall back to empty array if there's an error
         this.allImages = [];
-        this.filterGallery('Events');
+        if (this.categories().length > 0) {
+          this.filterGallery(this.categories()[0].id);
+        }
+        this.cdr.detectChanges();
       }
     });
   }
 
   /**
-   * Convert category folder name to display name
+   * Get display name for a category ID
    */
-  private getCategoryDisplayName(category: PortfolioCategory): string {
-    const reverseMap: { [key: string]: string } = {
-      'BabiesChildren': 'Babies & Children',
-      'Events': 'Events',
-      'FamilyPortraits': 'Family Portraits',
-      'Headshots': 'Headshots',
-      'HolidayMiniSessions': 'Holiday Mini Sessions',
-      'Newborns': 'Newborns',
-      'Seniors': 'Seniors',
-      'Sports': 'Sports'
-    };
-    return reverseMap[category] || category;
+  private getCategoryDisplayName(categoryId: PortfolioCategory): string {
+    const category = this.categories().find(c => c.id === categoryId);
+    return category?.name || categoryId;
   }
 
   filterGallery(category: string) {
-    this.selectedCategory = category;
+    this.selectedCategory.set(category);
     this.currentLoadIndex = 0;
 
     this._filteredImages = this.allImages.filter(image => image.category === category);
@@ -270,11 +297,11 @@ export class GalleryComponent implements OnInit {
   }
 
   loadInitialImages() {
-    this.displayedImages = this._filteredImages.slice(0, this.imagesPerLoad);
-    // Mark first image in filtered results as featured
-    if (this.displayedImages.length > 0) {
-      this.displayedImages[0].featured = true;
-    }
+    // Mark first image as featured when creating the displayed array
+    this.displayedImages = this._filteredImages.slice(0, this.imagesPerLoad).map((img, index) => ({
+      ...img,
+      featured: index === 0
+    }));
     this.currentLoadIndex = this.imagesPerLoad;
     this.updateHasMoreImages();
   }
@@ -290,7 +317,7 @@ export class GalleryComponent implements OnInit {
 
     // Track load more action
     this.analytics.trackCustomEvent('gallery_load_more', {
-      category: this.selectedCategory,
+      category: this.selectedCategory(),
       total_loaded: this.displayedImages.length
     });
   }
@@ -361,5 +388,18 @@ export class GalleryComponent implements OnInit {
 
   getCurrentLightboxImage(): GalleryImage | null {
     return this.displayedImages[this.currentLightboxIndex] || null;
+  }
+
+  /** Get thumbnail URL for grid display */
+  getThumbUrl(url: string): string {
+    return getThumbnailUrl(url);
+  }
+
+  /** Fallback to original if thumbnail doesn't exist */
+  onThumbError(event: Event, originalUrl: string) {
+    const img = event.target as HTMLImageElement;
+    if (img.src !== originalUrl) {
+      img.src = originalUrl;
+    }
   }
 }

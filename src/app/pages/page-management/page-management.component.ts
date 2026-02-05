@@ -6,6 +6,7 @@ import { PageLayout, createNewPageLayout, PageExport } from '../../models/page-l
 import { PageLayoutService } from '../../services/page-layout.service';
 import { TenantService } from '../../services/tenant.service';
 import { AdminSubnavComponent } from '../../components/admin-subnav.component';
+import { ThemeSettingsComponent } from '../../components/theme-settings.component';
 
 /**
  * Page Management Component
@@ -13,7 +14,7 @@ import { AdminSubnavComponent } from '../../components/admin-subnav.component';
  */
 @Component({
   selector: 'app-page-management',
-  imports: [CommonModule, FormsModule, RouterLink, AdminSubnavComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AdminSubnavComponent, ThemeSettingsComponent],
   template: `
     <app-admin-subnav />
     <div class="admin-container">
@@ -24,6 +25,14 @@ import { AdminSubnavComponent } from '../../components/admin-subnav.component';
             <p>Manage your website pages</p>
           </div>
           <div class="header-buttons">
+            <a routerLink="/asset-library" class="btn-assets">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              Asset Library
+            </a>
             <button class="btn-import" (click)="openImportModal()">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -50,6 +59,9 @@ import { AdminSubnavComponent } from '../../components/admin-subnav.component';
           </div>
         }
       </div>
+
+      <!-- Theme Settings -->
+      <app-theme-settings />
 
       @if (loading()) {
         <div class="loading">
@@ -448,7 +460,8 @@ import { AdminSubnavComponent } from '../../components/admin-subnav.component';
       }
 
       .btn-create,
-      .btn-import {
+      .btn-import,
+      .btn-assets {
         display: flex;
         align-items: center;
         gap: 0.5rem;
@@ -459,6 +472,7 @@ import { AdminSubnavComponent } from '../../components/admin-subnav.component';
         font-weight: 500;
         cursor: pointer;
         transition: all 0.3s;
+        text-decoration: none;
 
         &:hover:not(:disabled) {
           transform: translateY(-2px);
@@ -492,6 +506,18 @@ import { AdminSubnavComponent } from '../../components/admin-subnav.component';
         &:hover {
           background: rgba(192, 132, 252, 0.1);
           border-color: var(--primary-purple);
+        }
+      }
+
+      .btn-assets {
+        background: transparent;
+        color: #22c55e;
+        border: 1px solid rgba(34, 197, 94, 0.4);
+
+        &:hover {
+          background: rgba(34, 197, 94, 0.1);
+          border-color: #22c55e;
+          box-shadow: 0 5px 15px rgba(34, 197, 94, 0.2);
         }
       }
 

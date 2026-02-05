@@ -1,19 +1,27 @@
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, OnInit, OnDestroy, ElementRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { PlatformInquiryService } from '../../services/platform-inquiry.service';
+import { AuthService } from '../../services/auth.service';
 import { InquiryInterest } from '../../models/platform-inquiry.model';
 
 @Component({
   selector: 'app-platform-landing',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './platform-landing.component.html',
   styleUrl: './platform-landing.component.scss'
 })
-export class PlatformLandingComponent {
+export class PlatformLandingComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private inquiryService = inject(PlatformInquiryService);
+  private elementRef = inject(ElementRef);
+  authService = inject(AuthService);
+  private observer: IntersectionObserver | null = null;
+
+  // User menu state
+  userMenuOpen = signal(false);
 
   // Contact form
   contactForm: FormGroup = this.fb.group({
@@ -33,98 +41,119 @@ export class PlatformLandingComponent {
   // FAQ accordion state
   openFaq = signal<number | null>(null);
 
-  // Pricing tiers
+  // Pricing tiers - keep in sync with payment.model.ts
   pricingTiers = [
     {
       name: 'Basic',
-      price: 19,
+      price: 9,
       description: 'Perfect for getting started',
       features: [
         '5 Client Galleries',
         '2 GB Storage',
         '3 Custom Pages',
-        'Basic Analytics',
         'Subdomain (you.photodeck.us)'
       ],
       notIncluded: [
         'Custom Domain',
+        'Analytics Dashboard',
         'Promotions & Discounts',
+        'Lightroom Integration',
+        'Instagram Integration',
         'Priority Support'
       ],
-      cta: 'Get Started',
+      cta: 'Start Free Trial',
       popular: false
     },
     {
       name: 'Premium',
-      price: 49,
+      price: 19,
       description: 'Most popular for professionals',
       features: [
         '25 Client Galleries',
-        '10 GB Storage',
-        '10 Custom Pages',
-        'Advanced Analytics',
+        '15 GB Storage',
+        '15 Custom Pages',
+        'Analytics Dashboard',
         'Custom Domain',
         'Promotions & Discounts',
-        'Priority Email Support'
+        'Lightroom Integration'
       ],
       notIncluded: [
-        'White-label Branding'
+        'Instagram Integration',
+        'Priority Support'
       ],
       cta: 'Start Free Trial',
       popular: true
     },
     {
       name: 'Enterprise',
-      price: 99,
+      price: 29,
       description: 'For established studios',
       features: [
         '100 Client Galleries',
         '50 GB Storage',
         '50 Custom Pages',
-        'Full Analytics Suite',
+        'Advanced Analytics',
         'Custom Domain',
         'Promotions & Discounts',
-        'White-label Branding',
-        'Phone & Chat Support',
-        'API Access'
+        'Lightroom Integration',
+        'Instagram Integration',
+        'Priority Support'
       ],
       notIncluded: [],
-      cta: 'Contact Sales',
+      cta: 'Start Free Trial',
       popular: false
     }
   ];
 
-  // Features list
+  // Features list - showcase features with visual mockups
   features = [
     {
-      icon: 'gallery_thumbnail',
-      title: 'Beautiful Client Galleries',
-      description: 'Create stunning password-protected galleries for your clients. Easy sharing, downloads, and proofing.'
+      icon: 'photo_library',
+      title: 'Client Gallery Experience',
+      subtitle: 'Deliver photos beautifully',
+      description: 'Create password-protected galleries with elegant layouts. Clients can view, favorite, and download their photos with ease.',
+      highlights: ['Password protection', 'Download options', 'Favorites & proofing', 'Mobile optimized'],
+      visual: 'gallery'
     },
     {
-      icon: 'palette',
-      title: 'Customizable Themes',
-      description: 'Match your brand with customizable colors, fonts, and layouts. No coding required.'
+      icon: 'brush',
+      title: 'Brand Customization',
+      subtitle: 'Your brand, your way',
+      description: 'Customize every detail to match your brand identity. Colors, fonts, logos, and layouts — all without touching code.',
+      highlights: ['Custom colors & fonts', 'Logo placement', 'Layout options', 'Theme presets'],
+      visual: 'theme'
     },
     {
-      icon: 'language',
-      title: 'Custom Domains',
-      description: 'Use your own domain name with automatic SSL. Professional presence for your business.'
+      icon: 'dns',
+      title: 'Professional Domains',
+      subtitle: 'yourname.com',
+      description: 'Connect your own domain with automatic SSL certificates. Present a professional image to every client.',
+      highlights: ['Custom domains', 'Free SSL certificates', 'DNS management', 'Email forwarding'],
+      visual: 'domain'
     },
     {
-      icon: 'analytics',
-      title: 'Built-in Analytics',
-      description: 'Track gallery views, popular images, and client engagement with detailed analytics.'
+      icon: 'insights',
+      title: 'Business Analytics',
+      subtitle: 'Data-driven decisions',
+      description: 'Understand your business with detailed analytics. Track views, engagement, and growth over time.',
+      highlights: ['Gallery analytics', 'Visitor tracking', 'Engagement metrics', 'Growth reports'],
+      visual: 'analytics'
     },
     {
-      icon: 'local_offer',
-      title: 'Promotions & Discounts',
-      description: 'Create promotional codes and discounts to drive bookings and increase revenue.'
+      icon: 'sell',
+      title: 'Marketing Tools',
+      subtitle: 'Grow your business',
+      description: 'Create promotions, discount codes, and special offers to attract new clients and reward loyal ones.',
+      highlights: ['Promo codes', 'Seasonal offers', 'Client rewards', 'Booking incentives'],
+      visual: 'marketing'
     },
     {
-      icon: 'web',
-      title: 'Custom Pages',
-      description: 'Build your complete website with our drag-and-drop page builder. No limitations.'
+      icon: 'dashboard_customize',
+      title: 'Page Builder',
+      subtitle: 'Build anything',
+      description: 'Create custom pages for your portfolio, about section, pricing, and more with our intuitive drag-and-drop builder.',
+      highlights: ['Drag & drop editor', 'Pre-built sections', 'Responsive design', 'SEO optimized'],
+      visual: 'builder'
     }
   ];
 
@@ -205,11 +234,98 @@ export class PlatformLandingComponent {
     this.inquiryService.reset();
   }
 
+  scrollToSection(sectionId: string): void {
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+  }
+
   scrollToContact(): void {
-    document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+    this.scrollToSection('contact');
   }
 
   scrollToPricing(): void {
-    document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' });
+    this.scrollToSection('pricing');
+  }
+
+  /**
+   * Convert tier name to URL-friendly slug
+   */
+  getTierSlug(tierName: string): string {
+    return tierName.toLowerCase();
+  }
+
+  ngOnInit(): void {
+    this.setupParallaxObserver();
+  }
+
+  ngOnDestroy(): void {
+    this.observer?.disconnect();
+  }
+
+  @HostListener('window:scroll')
+  onScroll(): void {
+    this.updateParallax();
+  }
+
+  private setupParallaxObserver(): void {
+    const options = {
+      root: null,
+      rootMargin: '0px',
+      threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
+    };
+
+    this.observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        const element = entry.target as HTMLElement;
+        if (entry.isIntersecting) {
+          element.classList.add('in-view');
+          element.style.setProperty('--visibility', entry.intersectionRatio.toString());
+        } else {
+          element.classList.remove('in-view');
+        }
+      });
+    }, options);
+
+    // Observe all parallax sections after a short delay to ensure DOM is ready
+    setTimeout(() => {
+      const sections = this.elementRef.nativeElement.querySelectorAll('.parallax-section');
+      sections.forEach((section: Element) => this.observer?.observe(section));
+    }, 100);
+  }
+
+  private updateParallax(): void {
+    const scrollY = window.scrollY;
+    const parallaxElements = this.elementRef.nativeElement.querySelectorAll('.parallax-bg');
+
+    parallaxElements.forEach((element: HTMLElement) => {
+      const rect = element.getBoundingClientRect();
+      const speed = parseFloat(element.dataset['speed'] || '0.5');
+      const yPos = -(rect.top * speed);
+      element.style.transform = `translateY(${yPos}px)`;
+    });
+  }
+
+  // User menu methods
+  toggleUserMenu(): void {
+    this.userMenuOpen.update(v => !v);
+  }
+
+  closeUserMenu(): void {
+    this.userMenuOpen.set(false);
+  }
+
+  getUserRoleLabel(): string {
+    const role = this.authService.userProfile()?.role;
+    if (role === 'super-admin') return 'Super Administrator';
+    if (role === 'tenant-admin') return 'Tenant Administrator';
+    return 'User';
+  }
+
+  async signOut(): Promise<void> {
+    try {
+      await this.authService.signOut();
+      this.closeUserMenu();
+    } catch (error) {
+      console.error('Error signing out:', error);
+    }
   }
 }

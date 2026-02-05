@@ -58,15 +58,15 @@ export const stripeWebhookSecret = defineSecret('STRIPE_WEBHOOK_SECRET');
 export const STRIPE_PRICES = {
   basic: {
     monthly: 'price_1SjVBXIaywrfSlXn3aM5lgZf',
-    yearly: 'price_1SjVBXIaywrfSlXn3aM5lgZf', // TODO: Add yearly price when created
+    yearly: 'price_1SjVBXIaywrfSlXn3aM5lgZf',
   },
   premium: {
-    monthly: 'price_1SjVBtIaywrfSlXnWvLryNda',
-    yearly: 'price_1SjVBtIaywrfSlXnWvLryNda', // TODO: Add yearly price when created
+    monthly: 'price_1SuFG6IaywrfSlXnWYQl0kJy',
+    yearly: 'price_1SuFG6IaywrfSlXnWYQl0kJy',
   },
   enterprise: {
-    monthly: 'price_1SjVCCIaywrfSlXnETi0Dw3N',
-    yearly: 'price_1SjVCCIaywrfSlXnETi0Dw3N', // TODO: Add yearly price when created
+    monthly: 'price_1SuFF3IaywrfSlXnQ4a7WKCc',
+    yearly: 'price_1SuFF3IaywrfSlXnQ4a7WKCc',
   },
 } as const;
 
@@ -75,17 +75,18 @@ export const STRIPE_PRICES = {
  */
 export const TIER_FROM_PRICE: Record<string, 'basic' | 'premium' | 'enterprise'> = {
   'price_1SjVBXIaywrfSlXn3aM5lgZf': 'basic',
-  'price_1SjVBtIaywrfSlXnWvLryNda': 'premium',
-  'price_1SjVCCIaywrfSlXnETi0Dw3N': 'enterprise',
+  'price_1SuFG6IaywrfSlXnWYQl0kJy': 'premium',
+  'price_1SuFF3IaywrfSlXnQ4a7WKCc': 'enterprise',
 };
 
 /**
- * Pricing information (in cents for Stripe, display in dollars)
+ * Pricing information (in cents for Stripe)
+ * IMPORTANT: Keep in sync with frontend payment.model.ts
  */
 export const PRICING = {
-  basic: { monthly: 900, yearly: 9000 },       // $9/mo, $90/yr
-  premium: { monthly: 2900, yearly: 29000 },   // $29/mo, $290/yr
-  enterprise: { monthly: 9900, yearly: 99000 }, // $99/mo, $990/yr
+  basic: { monthly: 900, yearly: 8600 },       // $9/mo, $86/yr (20% savings)
+  premium: { monthly: 1900, yearly: 18200 },   // $19/mo, $182/yr (20% savings)
+  enterprise: { monthly: 2900, yearly: 27800 }, // $29/mo, $278/yr (20% savings)
 } as const;
 
 /**
@@ -102,3 +103,41 @@ export const PAYMENT_GRACE_PERIOD_DAYS = 7;
  * App URLs for Stripe redirects
  */
 export const APP_URL = 'https://photodeck.us';
+
+/**
+ * Firebase Web API Key
+ * Used for calling Firebase Auth REST API (e.g., sending password reset emails)
+ * This is the same key used in your Firebase web app config
+ * Find it in Firebase Console > Project Settings > General > Web API Key
+ */
+export const FIREBASE_WEB_API_KEY = 'AIzaSyDP6PQ_aQtE9M_zB2n-TiU6HY2mfKxm5BU';
+
+// ============================================
+// Instagram/Facebook Configuration
+// ============================================
+
+/**
+ * Facebook App secrets for Instagram integration
+ * Set via Firebase CLI:
+ * firebase functions:secrets:set FACEBOOK_APP_ID
+ * firebase functions:secrets:set FACEBOOK_APP_SECRET
+ */
+export const facebookAppId = defineSecret('FACEBOOK_APP_ID');
+export const facebookAppSecret = defineSecret('FACEBOOK_APP_SECRET');
+
+/**
+ * Instagram OAuth scopes
+ * - instagram_basic: Access profile info
+ * - instagram_content_publish: Post to Instagram
+ */
+export const INSTAGRAM_SCOPES = [
+  'instagram_basic',
+  'instagram_content_publish',
+  'pages_show_list',
+  'pages_read_engagement',
+];
+
+/**
+ * Instagram OAuth redirect URI
+ */
+export const INSTAGRAM_REDIRECT_URI = 'https://us-central1-photodeck-881c2.cloudfunctions.net/instagramOAuthCallback';

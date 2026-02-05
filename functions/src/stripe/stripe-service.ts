@@ -7,6 +7,7 @@ import {
   TRIAL_PERIOD_DAYS,
   PAYMENT_GRACE_PERIOD_DAYS,
 } from '../config';
+import { SignupService, SignupMetadata } from '../signup/signup-service';
 
 /**
  * Stripe subscription status types
@@ -37,6 +38,23 @@ export type SubscriptionTier = 'basic' | 'premium' | 'enterprise';
 export type BillingInterval = 'month' | 'year';
 
 /**
+ * Active discount/coupon on a subscription
+ */
+export interface StripeDiscount {
+  id: string;
+  couponId: string;
+  couponName: string;
+  promotionCode?: string;
+  percentOff?: number;
+  amountOff?: number;
+  currency?: string;
+  duration: 'once' | 'repeating' | 'forever';
+  durationInMonths?: number;
+  start?: Timestamp;
+  end?: Timestamp;
+}
+
+/**
  * Stripe data stored on tenant document
  */
 export interface TenantStripeData {
@@ -49,6 +67,7 @@ export interface TenantStripeData {
   billingInterval?: BillingInterval;
   paymentMethodLast4?: string;
   paymentMethodBrand?: string;
+  discount?: StripeDiscount;
 }
 
 /**
@@ -109,7 +128,10 @@ export interface PaymentEvent {
 }
 
 /**
- * Tier features mapping (should match frontend)
+ * Tier features mapping
+ * IMPORTANT: Keep in sync with:
+ * - Frontend: src/app/models/payment.model.ts (TIER_LIMITS)
+ * - Frontend: src/app/models/tenant.model.ts (TIER_FEATURES)
  */
 export const TIER_FEATURES: Record<SubscriptionTier, {
   maxGalleries: number;
@@ -118,6 +140,8 @@ export const TIER_FEATURES: Record<SubscriptionTier, {
   customDomain: boolean;
   analyticsEnabled: boolean;
   promotionsEnabled: boolean;
+  lightroomIntegration: boolean;
+  instagramIntegration: boolean;
 }> = {
   basic: {
     maxGalleries: 5,
@@ -126,14 +150,18 @@ export const TIER_FEATURES: Record<SubscriptionTier, {
     customDomain: false,
     analyticsEnabled: false,
     promotionsEnabled: false,
+    lightroomIntegration: false,
+    instagramIntegration: false,
   },
   premium: {
     maxGalleries: 25,
-    maxStorageGB: 10,
-    maxPages: 10,
+    maxStorageGB: 15,
+    maxPages: 15,
     customDomain: true,
     analyticsEnabled: true,
     promotionsEnabled: true,
+    lightroomIntegration: true,
+    instagramIntegration: false,
   },
   enterprise: {
     maxGalleries: 100,
@@ -142,6 +170,8 @@ export const TIER_FEATURES: Record<SubscriptionTier, {
     customDomain: true,
     analyticsEnabled: true,
     promotionsEnabled: true,
+    lightroomIntegration: true,
+    instagramIntegration: true,
   },
 };
 
@@ -331,7 +361,7 @@ export class StripeService {
   ): Promise<Stripe.BillingPortal.Session> {
     return this.stripe.billingPortal.sessions.create({
       customer: customerId,
-      return_url: returnUrl || `${APP_URL}/billing`,
+      return_url: returnUrl || `${APP_URL}/billing-admin`,
     });
   }
 
@@ -340,10 +370,12 @@ export class StripeService {
   // ============================================
 
   /**
-   * Get subscription by ID
+   * Get subscription by ID with expanded discount data
    */
   async getSubscription(subscriptionId: string): Promise<Stripe.Subscription> {
-    return this.stripe.subscriptions.retrieve(subscriptionId);
+    return this.stripe.subscriptions.retrieve(subscriptionId, {
+      expand: ['discounts'],
+    });
   }
 
   /**
@@ -461,6 +493,13 @@ export class StripeService {
    * Handle checkout.session.completed event
    */
   async handleCheckoutCompleted(session: Stripe.Checkout.Session): Promise<void> {
+    // Check if this is a signup flow (new tenant creation)
+    if (session.metadata?.signupFlow === 'true') {
+      await this.handleSignupCheckoutCompleted(session);
+      return;
+    }
+
+    // Existing tenant subscription flow
     const tenantId = session.metadata?.tenantId;
     if (!tenantId) {
       console.error('No tenantId in checkout session metadata');
@@ -485,6 +524,83 @@ export class StripeService {
     });
 
     console.log(`Checkout completed for tenant ${tenantId}`);
+  }
+
+  /**
+   * Handle checkout.session.completed for new signup flow
+   * Creates the tenant, user, and all defaults after payment
+   */
+  private async handleSignupCheckoutCompleted(session: Stripe.Checkout.Session): Promise<void> {
+    console.log('Processing signup checkout session:', session.id);
+
+    // Extract signup metadata
+    const metadata = session.metadata;
+    if (!metadata) {
+      console.error('No metadata in signup checkout session');
+      return;
+    }
+
+    const signupData: SignupMetadata = {
+      businessName: metadata.businessName || '',
+      slug: metadata.slug || '',
+      ownerName: metadata.ownerName || '',
+      ownerEmail: metadata.ownerEmail || '',
+      tier: (metadata.tier || 'basic') as SubscriptionTier,
+      interval: (metadata.interval || 'month') as BillingInterval,
+    };
+
+    // Validate required fields
+    if (!signupData.businessName || !signupData.slug || !signupData.ownerEmail) {
+      console.error('Missing required signup metadata:', signupData);
+      return;
+    }
+
+    // Get Stripe customer ID from the session
+    const stripeCustomerId = session.customer as string;
+    const subscriptionId = session.subscription as string;
+
+    if (!stripeCustomerId || !subscriptionId) {
+      console.error('Missing customer or subscription ID in checkout session');
+      return;
+    }
+
+    try {
+      // Provision the tenant
+      const signupService = new SignupService();
+      const { tenantId, userId, domain } = await signupService.provisionTenantFromSignup(
+        signupData,
+        stripeCustomerId,
+        subscriptionId
+      );
+
+      console.log(`Tenant provisioned: ${tenantId} (${domain}) for user ${userId}`);
+
+      // Update Stripe customer metadata with tenantId
+      await this.stripe.customers.update(stripeCustomerId, {
+        metadata: { tenantId },
+      });
+
+      // Update subscription metadata with tenantId
+      await this.stripe.subscriptions.update(subscriptionId, {
+        metadata: {
+          tenantId,
+          tier: signupData.tier,
+        },
+      });
+
+      // Sync subscription data to tenant
+      const subscription = await this.getSubscription(subscriptionId);
+      await this.syncSubscriptionToTenant(tenantId, subscription);
+      await this.saveSubscriptionDocument(tenantId, subscription);
+
+      console.log(`Signup checkout completed for ${signupData.slug}: tenant ${tenantId}`);
+    } catch (error) {
+      console.error('Error provisioning tenant from signup:', error);
+      // Note: Stripe checkout was successful, so the customer exists
+      // The tenant creation failed - this needs manual intervention
+      // Consider sending an alert to super admins
+      throw error;
+    }
   }
 
   /**
@@ -648,6 +764,105 @@ export class StripeService {
   // ============================================
 
   /**
+   * Extract discount data from a Stripe subscription
+   * Note: This is now an async method to fetch coupon details
+   */
+  private async extractDiscountData(subscription: Stripe.Subscription): Promise<StripeDiscount | null> {
+    const sub = subscription as any;
+
+    // Check for discounts array (new Stripe API format)
+    if (sub.discounts && Array.isArray(sub.discounts) && sub.discounts.length > 0) {
+      const discount = sub.discounts[0];
+
+      // Skip if discount is just a string ID (not expanded)
+      if (typeof discount === 'string') {
+        console.log('Discount is a string ID, cannot extract without fetching');
+        return null;
+      }
+
+      // New format: discount has source.coupon with coupon ID
+      if (discount.source?.coupon) {
+        const couponId = discount.source.coupon;
+        console.log('Fetching coupon from discount source:', couponId);
+
+        try {
+          const coupon = await this.stripe.coupons.retrieve(couponId);
+
+          const discountData: StripeDiscount = {
+            id: discount.id,
+            couponId: coupon.id,
+            couponName: coupon.name || coupon.id,
+            duration: coupon.duration as 'once' | 'repeating' | 'forever',
+          };
+
+          if (coupon.percent_off !== null && coupon.percent_off !== undefined) {
+            discountData.percentOff = coupon.percent_off;
+          }
+          if (coupon.amount_off !== null && coupon.amount_off !== undefined) {
+            discountData.amountOff = coupon.amount_off;
+            discountData.currency = coupon.currency || 'usd';
+          }
+          if (coupon.duration === 'repeating' && coupon.duration_in_months) {
+            discountData.durationInMonths = coupon.duration_in_months;
+          }
+          if (discount.promotion_code) {
+            discountData.promotionCode = typeof discount.promotion_code === 'string'
+              ? discount.promotion_code
+              : discount.promotion_code.code;
+          }
+          if (discount.start) {
+            discountData.start = Timestamp.fromMillis(discount.start * 1000);
+          }
+          if (discount.end) {
+            discountData.end = Timestamp.fromMillis(discount.end * 1000);
+          }
+
+          return discountData;
+        } catch (err) {
+          console.error('Error fetching coupon:', err);
+          return null;
+        }
+      }
+
+      // Old format: discount has coupon object directly
+      const coupon = discount.coupon;
+      if (coupon) {
+        const discountData: StripeDiscount = {
+          id: discount.id,
+          couponId: coupon.id,
+          couponName: coupon.name || coupon.id,
+          duration: coupon.duration as 'once' | 'repeating' | 'forever',
+        };
+
+        if (coupon.percent_off) {
+          discountData.percentOff = coupon.percent_off;
+        } else if (coupon.amount_off) {
+          discountData.amountOff = coupon.amount_off;
+          discountData.currency = coupon.currency || 'usd';
+        }
+        if (coupon.duration === 'repeating' && coupon.duration_in_months) {
+          discountData.durationInMonths = coupon.duration_in_months;
+        }
+        if (discount.promotion_code) {
+          discountData.promotionCode = typeof discount.promotion_code === 'string'
+            ? discount.promotion_code
+            : discount.promotion_code.code;
+        }
+        if (discount.start) {
+          discountData.start = Timestamp.fromMillis(discount.start * 1000);
+        }
+        if (discount.end) {
+          discountData.end = Timestamp.fromMillis(discount.end * 1000);
+        }
+
+        return discountData;
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * Sync subscription data to tenant document
    */
   private async syncSubscriptionToTenant(
@@ -664,6 +879,9 @@ export class StripeService {
       ? Timestamp.fromMillis(sub.current_period_end * 1000)
       : Timestamp.now();
 
+    // Extract discount data
+    const discountData = await this.extractDiscountData(subscription);
+
     const updateData: Record<string, unknown> = {
       'stripe.subscriptionId': subscription.id,
       'stripe.subscriptionStatus': subscription.status,
@@ -676,12 +894,21 @@ export class StripeService {
       updatedAt: FieldValue.serverTimestamp(),
     };
 
+    // Add or remove discount data
+    if (discountData) {
+      updateData['stripe.discount'] = discountData;
+      console.log(`Subscription ${subscription.id} has discount:`, discountData);
+    } else {
+      updateData['stripe.discount'] = FieldValue.delete();
+    }
+
     console.log(`Syncing subscription to tenant ${tenantId}:`, {
       subscriptionId: subscription.id,
       status: subscription.status,
       tier,
       interval,
       priceId,
+      hasDiscount: !!discountData,
     });
 
     // Update payment status based on subscription status
@@ -709,6 +936,7 @@ export class StripeService {
     const tier = TIER_FROM_PRICE[priceId] || 'basic';
     const interval = (subscription.items.data[0]?.price.recurring?.interval || 'month') as BillingInterval;
 
+    const nowSeconds = Math.floor(Date.now() / 1000);
     const subscriptionDoc: SubscriptionDocument = {
       id: subscription.id,
       tenantId,
@@ -717,8 +945,8 @@ export class StripeService {
       priceId,
       tier,
       billingInterval: interval,
-      currentPeriodStart: Timestamp.fromMillis(sub.current_period_start * 1000),
-      currentPeriodEnd: Timestamp.fromMillis(sub.current_period_end * 1000),
+      currentPeriodStart: Timestamp.fromMillis((sub.current_period_start || nowSeconds) * 1000),
+      currentPeriodEnd: Timestamp.fromMillis((sub.current_period_end || nowSeconds) * 1000),
       cancelAtPeriodEnd: subscription.cancel_at_period_end,
       canceledAt: subscription.canceled_at
         ? Timestamp.fromMillis(subscription.canceled_at * 1000)
@@ -729,7 +957,7 @@ export class StripeService {
       trialEnd: subscription.trial_end
         ? Timestamp.fromMillis(subscription.trial_end * 1000)
         : null,
-      createdAt: Timestamp.fromMillis(subscription.created * 1000),
+      createdAt: Timestamp.fromMillis((subscription.created || nowSeconds) * 1000),
       updatedAt: Timestamp.now(),
     };
 

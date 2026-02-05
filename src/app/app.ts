@@ -1,4 +1,4 @@
-import { Component, signal, inject, computed } from '@angular/core';
+import { Component, signal, inject, computed, effect, DOCUMENT } from '@angular/core';
 import { RouterOutlet, Router, NavigationStart, NavigationEnd, NavigationCancel, NavigationError } from '@angular/router';
 import { NavigationComponent } from './components/navigation.component';
 import { PromotionalBannerComponent } from './components/promotional-banner.component';
@@ -16,22 +16,44 @@ import { filter } from 'rxjs/operators';
 export class App {
   private router = inject(Router);
   private tenantService = inject(TenantService);
+  private document = inject(DOCUMENT);
   shutterActive = signal(false);
   private navigationVisible = signal(true);
   private currentUrl = signal('/');
 
-  // Computed: Hide navigation for platform landing page, shared galleries, and billing
+  // Computed: Detect if current route is an admin page (for theme isolation)
+  isAdminPage = computed(() => this.isAdminRoute(this.currentUrl()));
+
+  // Computed: Hide navigation for all platform pages, shared galleries, and billing
   showNavigation = computed(() => {
     const isPlatform = this.tenantService.isPlatformTenant();
+    const isLoading = this.tenantService.loading();
     const url = this.currentUrl();
     const isSharedGallery = url.includes('/gallery/shared/');
-    const isPlatformLanding = isPlatform && (url === '/' || url === '');
     const isBillingPage = url.startsWith('/billing');
 
-    return this.navigationVisible() && !isSharedGallery && !isPlatformLanding && !isBillingPage;
+    // Don't show navigation while tenant is loading (prevents flash)
+    if (isLoading) {
+      return false;
+    }
+
+    // Hide app-navigation for ALL platform tenant public pages (they have their own nav-header)
+    // Platform pages include: /, /privacy, /terms, /faq
+    const isPlatformPage = isPlatform && this.isPlatformPublicPage(url);
+
+    return this.navigationVisible() && !isSharedGallery && !isPlatformPage && !isBillingPage;
   });
 
   constructor() {
+    // Add/remove admin-page class on body for theme isolation
+    effect(() => {
+      if (this.isAdminPage()) {
+        this.document.body.classList.add('admin-page');
+      } else {
+        this.document.body.classList.remove('admin-page');
+      }
+    });
+
     // Listen to navigation events
     this.router.events.pipe(
       filter(event =>
@@ -42,9 +64,8 @@ export class App {
       )
     ).subscribe(event => {
       if (event instanceof NavigationStart) {
-        // Only activate shutter for public pages (not admin or shared gallery)
-        const shouldShowShutter = !this.isAdminRoute(event.url) && !event.url.includes('/gallery/shared/');
-        this.shutterActive.set(shouldShowShutter);
+        // Only activate shutter for public pages (not admin, super-admin, or shared gallery)
+        this.shutterActive.set(!this.shouldSkipShutter(event.url));
       } else {
         // Delay removing the active state to let animation complete
         setTimeout(() => this.shutterActive.set(false), 600);
@@ -56,8 +77,8 @@ export class App {
         const isSharedGallery = event.url.includes('/gallery/shared/');
         this.navigationVisible.set(!isSharedGallery);
 
-        // Don't show shutter animation for shared galleries or admin routes
-        if (isSharedGallery || this.isAdminRoute(event.url)) {
+        // Don't show shutter animation for admin routes, super-admin, or shared galleries
+        if (this.shouldSkipShutter(event.url)) {
           this.shutterActive.set(false);
         }
       }
@@ -65,22 +86,58 @@ export class App {
   }
 
   /**
-   * Check if a URL is an admin route (should not show shutter animation)
+   * Check if a URL is an admin route (for theme isolation - resets to default theme)
    */
   private isAdminRoute(url: string): boolean {
     const adminRoutes = [
       '/page-management',
       '/page-editor',
       '/asset-library',
-      '/analytics-dashboard',
+      '/analytics',
+      '/analytics-pro',
       '/gallery-admin',
       '/portfolio-admin',
       '/message-center',
       '/promotion-admin',
+      '/instagram-admin',
       '/tenant-settings',
-      '/super-admin'
+      '/billing-admin',
+      '/billing',
+      '/login',
+      '/support'
+      // Note: /super-admin intentionally excluded - uses platform tenant theme
     ];
 
     return adminRoutes.some(route => url.startsWith(route));
+  }
+
+  /**
+   * Check if shutter animation should be skipped for this URL
+   */
+  private shouldSkipShutter(url: string): boolean {
+    return this.isAdminRoute(url) ||
+           url.startsWith('/super-admin') ||
+           url.includes('/gallery/shared/');
+  }
+
+  /**
+   * Check if URL is a platform public page (landing, privacy, terms, faq)
+   * These pages have their own nav-header and don't need app-navigation
+   */
+  private isPlatformPublicPage(url: string): boolean {
+    // Remove query params and hash for matching
+    const cleanUrl = url.split('?')[0].split('#')[0];
+
+    // Platform public pages - match with or without trailing slash
+    const platformPages = ['/', '', '/privacy', '/terms', '/faq', '/signup'];
+
+    return platformPages.some(page => {
+      if (page === '/' || page === '') {
+        // Root path - only match exact / or empty
+        return cleanUrl === '/' || cleanUrl === '';
+      }
+      // Other pages - match exact or with trailing slash
+      return cleanUrl === page || cleanUrl === page + '/';
+    });
   }
 }

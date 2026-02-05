@@ -204,12 +204,22 @@ export class RowStylingControlComponent {
   styling = input.required<RowStyling>();
   stylingChange = output<RowStyling>();
 
-  localStyling!: RowStyling;
+  // Initialize with empty object to avoid undefined errors
+  localStyling: RowStyling = {};
 
   constructor() {
     effect(() => {
       const styling = this.styling();
-      this.localStyling = { ...styling };
+      // Merge with defaults to ensure all fields exist
+      this.localStyling = {
+        backgroundColor: styling.backgroundColor || '',
+        backgroundImage: styling.backgroundImage || '',
+        fullHeight: styling.fullHeight || false,
+        verticalAlignment: styling.verticalAlignment || 'center',
+        paddingTop: styling.paddingTop || 'none',
+        paddingBottom: styling.paddingBottom || 'none',
+        ...styling
+      };
     });
   }
 

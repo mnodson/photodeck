@@ -49,36 +49,68 @@ import { ColorPickerAlphaComponent } from './color-picker-alpha.component';
         <small class="help-text">You can use basic HTML tags like &lt;p&gt;, &lt;strong&gt;, &lt;em&gt;, &lt;ul&gt;, &lt;li&gt;, etc.</small>
       </div>
 
-      <div class="setting-group">
-        <label>Columns</label>
-        <div class="radio-group">
+      <!-- Columns Control -->
+      <div class="section-card">
+        <div class="card-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="card-icon">
+            <rect x="3" y="3" width="7" height="18" rx="1"/>
+            <rect x="14" y="3" width="7" height="18" rx="1"/>
+          </svg>
+          <span>Columns</span>
+        </div>
+        <div class="button-row">
           @for (col of columnOptions; track col) {
-            <label class="radio-option">
-              <input
-                type="radio"
-                name="columns"
-                [value]="col"
-                [(ngModel)]="config.columnCount"
-                (ngModelChange)="onConfigChange()">
-              <span>{{ col }} Column{{ col > 1 ? 's' : '' }}</span>
-            </label>
+            <button
+              type="button"
+              class="option-btn"
+              [class.active]="config.columnCount === col"
+              (click)="setColumns(col)">
+              <span class="btn-icon">
+                @if (col === 1) {
+                  <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                } @else if (col === 2) {
+                  <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/></svg>
+                } @else {
+                  <svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="4" width="5" height="16" rx="1"/><rect x="9.5" y="4" width="5" height="16" rx="1"/><rect x="17" y="4" width="5" height="16" rx="1"/></svg>
+                }
+              </span>
+              <span class="btn-label">{{ col }}</span>
+            </button>
           }
         </div>
       </div>
 
-      <div class="setting-group">
-        <label>Text Alignment</label>
-        <div class="radio-group">
+      <!-- Text Alignment Control -->
+      <div class="section-card">
+        <div class="card-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="card-icon">
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="12" x2="15" y2="12"/>
+            <line x1="3" y1="18" x2="18" y2="18"/>
+          </svg>
+          <span>Text Alignment</span>
+        </div>
+        <div class="button-row alignment-row">
           @for (alignment of alignmentOptions; track alignment) {
-            <label class="radio-option">
-              <input
-                type="radio"
-                name="alignment"
-                [value]="alignment"
-                [(ngModel)]="config.textAlignment"
-                (ngModelChange)="onConfigChange()">
-              <span>{{ alignment }}</span>
-            </label>
+            <button
+              type="button"
+              class="option-btn"
+              [class.active]="config.textAlignment === alignment"
+              (click)="setAlignment(alignment)"
+              [title]="alignment">
+              <span class="btn-icon">
+                @if (alignment === 'left') {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>
+                } @else if (alignment === 'center') {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                } @else if (alignment === 'right') {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg>
+                } @else {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                }
+              </span>
+              <span class="btn-label">{{ alignment }}</span>
+            </button>
           }
         </div>
       </div>
@@ -215,25 +247,108 @@ import { ColorPickerAlphaComponent } from './color-picker-alpha.component';
       margin-top: 0.25rem;
     }
 
-    .radio-group {
-      display: flex;
-      gap: 1rem;
-      flex-wrap: wrap;
+    /* Section Cards */
+    .section-card {
+      padding: 0.875rem;
+      background: linear-gradient(135deg, rgba(20, 10, 35, 0.85), rgba(30, 15, 50, 0.75));
+      border: 1px solid rgba(192, 132, 252, 0.3);
+      border-radius: 10px;
+      margin-bottom: 0.5rem;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(192, 132, 252, 0.1);
+    }
 
-      .radio-option {
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid rgba(192, 132, 252, 0.15);
+
+      .card-icon {
+        width: 16px;
+        height: 16px;
+        color: var(--primary-purple);
+        opacity: 0.8;
+      }
+
+      span {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--light-purple);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+    }
+
+    .button-row {
+      display: flex;
+      gap: 0.5rem;
+
+      &.alignment-row {
+        gap: 0.35rem;
+      }
+    }
+
+    .option-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.75rem 0.5rem;
+      background: rgba(15, 10, 25, 0.5);
+      border: 1px solid rgba(192, 132, 252, 0.2);
+      border-radius: 8px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      .btn-icon {
+        width: 24px;
+        height: 24px;
         display: flex;
         align-items: center;
-        gap: 0.5rem;
-        cursor: pointer;
+        justify-content: center;
+        opacity: 0.6;
+        transition: opacity 0.2s;
 
-        input[type="radio"] {
-          cursor: pointer;
+        svg {
+          width: 100%;
+          height: 100%;
+        }
+      }
+
+      .btn-label {
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-transform: capitalize;
+        letter-spacing: 0.3px;
+      }
+
+      &:hover {
+        background: rgba(192, 132, 252, 0.15);
+        border-color: rgba(192, 132, 252, 0.4);
+        color: var(--light-purple);
+
+        .btn-icon {
+          opacity: 0.8;
+        }
+      }
+
+      &.active {
+        background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(168, 85, 247, 0.2));
+        border-color: var(--primary-purple);
+        color: var(--light-purple);
+        box-shadow: 0 2px 8px rgba(139, 92, 246, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+
+        .btn-icon {
+          opacity: 1;
+          color: var(--primary-purple);
         }
 
-        span {
-          color: var(--light-purple);
-          font-size: 0.9rem;
-          text-transform: capitalize;
+        .btn-label {
+          color: white;
         }
       }
     }
@@ -270,8 +385,8 @@ export class TextContentBlockSettingsComponent {
   blockChange = output<ContentBlock>();
 
   config!: TextContentBlockConfig;
-  columnOptions = [1, 2, 3];
-  alignmentOptions = ['left', 'center', 'right', 'justify'];
+  columnOptions: (1 | 2 | 3)[] = [1, 2, 3];
+  alignmentOptions: ('left' | 'center' | 'right' | 'justify')[] = ['left', 'center', 'right', 'justify'];
 
   constructor() {
     effect(() => {
@@ -296,6 +411,16 @@ export class TextContentBlockSettingsComponent {
 
   onCardBorderColorChange(color: string | undefined) {
     this.config.cardBorderColor = color;
+    this.onConfigChange();
+  }
+
+  setColumns(count: 1 | 2 | 3) {
+    this.config.columnCount = count;
+    this.onConfigChange();
+  }
+
+  setAlignment(alignment: 'left' | 'center' | 'right' | 'justify') {
+    this.config.textAlignment = alignment;
     this.onConfigChange();
   }
 }

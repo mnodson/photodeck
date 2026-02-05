@@ -16,7 +16,21 @@ import { TenantLogoComponent } from './tenant-logo.component';
       <nav class="platform-nav">
         <div class="platform-nav-brand">
           <a routerLink="/" class="brand-link">
-            <span class="brand-icon">P</span>
+            <svg class="brand-icon" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Back card -->
+              <rect x="0" y="8" width="28" height="20" rx="2" fill="rgba(99, 102, 241, 0.25)" stroke="rgba(129, 140, 248, 0.4)" stroke-width="1.5"/>
+              <!-- Middle card -->
+              <rect x="6" y="4" width="28" height="20" rx="2" fill="rgba(99, 102, 241, 0.45)" stroke="rgba(129, 140, 248, 0.6)" stroke-width="1.5"/>
+              <!-- Top card (main photo) -->
+              <rect x="12" y="0" width="28" height="20" rx="2" fill="rgba(79, 70, 229, 0.8)" stroke="#818cf8" stroke-width="1.5"/>
+              <!-- Photo content: landscape scene -->
+              <rect x="14" y="2" width="24" height="16" rx="1" fill="rgba(15, 23, 42, 0.6)"/>
+              <!-- Mountain silhouette -->
+              <path d="M14 16 L22 8 L28 12 L34 6 L38 10 L38 18 L14 18 Z" fill="rgba(129, 140, 248, 0.5)"/>
+              <!-- Sun -->
+              <circle cx="33" cy="6" r="2.5" fill="#e0e7ff"/>
+              <circle cx="33" cy="6" r="3.5" fill="none" stroke="rgba(199, 210, 254, 0.5)" stroke-width="1"/>
+            </svg>
             <span class="brand-text">PhotoDeck</span>
           </a>
         </div>
@@ -110,7 +124,7 @@ import { TenantLogoComponent } from './tenant-logo.component';
             </a>
           }
           @if (authService.isAuthenticated()) {
-            <a routerLink="/gallery-admin" routerLinkActive="active" class="admin-link" title="Admin Access - Restricted" (click)="trackNavClick('admin')">
+            <a routerLink="/analytics-dashboard" routerLinkActive="active" class="admin-link" title="Admin Access - Restricted" (click)="trackNavClick('admin')">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                 <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -145,6 +159,14 @@ import { TenantLogoComponent } from './tenant-logo.component';
                       <path d="M12 1v6m0 6v6m5.656-14.656l-4.243 4.243m-4.242 4.243l-4.243 4.243m14.656 0l-4.243-4.243m-4.242-4.243L5.344 5.344"></path>
                     </svg>
                     <span>Settings</span>
+                  </a>
+                  <a routerLink="/support" class="dropdown-item" (click)="closeUserMenu()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                      <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                    </svg>
+                    <span>Support</span>
                   </a>
                   <a routerLink="/billing-admin" class="dropdown-item" (click)="closeUserMenu()">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -285,7 +307,7 @@ import { TenantLogoComponent } from './tenant-logo.component';
               </div>
             }
 
-            <a routerLink="/gallery-admin" (click)="trackMobileNavClick('admin')" class="admin-link-mobile">
+            <a routerLink="/analytics-dashboard" (click)="trackMobileNavClick('admin')" class="admin-link-mobile">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                 <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -310,6 +332,15 @@ import { TenantLogoComponent } from './tenant-logo.component';
                 <path d="M12 1v6m0 6v6m5.656-14.656l-4.243 4.243m-4.242 4.243l-4.243 4.243m14.656 0l-4.243-4.243m-4.242-4.243L5.344 5.344"></path>
               </svg>
               <span>Account Settings</span>
+            </a>
+
+            <a routerLink="/support" (click)="trackMobileNavClick('support')" class="support-link-mobile">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <span>Support</span>
             </a>
 
             <button (click)="signOut()" class="sign-out-mobile">

@@ -1,8 +1,8 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { superAdminGuard } from './guards/super-admin.guard';
-import { platformGuard, tenantGuard } from './guards/platform.guard';
-import { subscriptionGuard } from './guards/subscription.guard';
+import { platformGuard } from './guards/platform.guard';
+import { subscriptionGuard, premiumGuard } from './guards/subscription.guard';
 
 export const routes: Routes = [
   // Platform landing page (only for platform tenant)
@@ -12,6 +12,41 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/platform/platform-landing.component').then(m => m.PlatformLandingComponent),
     canMatch: [platformGuard],
     pathMatch: 'full'
+  },
+  // Platform privacy policy page
+  {
+    path: 'privacy',
+    loadComponent: () => import('./pages/platform/privacy-policy.component').then(m => m.PrivacyPolicyComponent),
+    canMatch: [platformGuard]
+  },
+  // Platform terms of service page
+  {
+    path: 'terms',
+    loadComponent: () => import('./pages/platform/terms-of-service.component').then(m => m.TermsOfServiceComponent),
+    canMatch: [platformGuard]
+  },
+  // Platform FAQ page
+  {
+    path: 'faq',
+    loadComponent: () => import('./pages/platform/faq.component').then(m => m.FaqComponent),
+    canMatch: [platformGuard]
+  },
+
+  // Self-service signup routes (platform tenant only)
+  {
+    path: 'signup',
+    loadComponent: () => import('./pages/signup/signup.component').then(m => m.SignupComponent),
+    canMatch: [platformGuard]
+  },
+  {
+    path: 'signup/success',
+    loadComponent: () => import('./pages/signup/signup-success.component').then(m => m.SignupSuccessComponent),
+    canMatch: [platformGuard]
+  },
+  {
+    path: 'signup/canceled',
+    loadComponent: () => import('./pages/signup/signup-canceled.component').then(m => m.SignupCanceledComponent),
+    canMatch: [platformGuard]
   },
 
   // Tenant home page redirect (for regular tenants)
@@ -81,12 +116,28 @@ export const routes: Routes = [
   {
     path: 'promotion-admin',
     loadComponent: () => import('./pages/promotion-admin/promotion-admin.component').then(m => m.PromotionAdminComponent),
+    canActivate: [authGuard, subscriptionGuard, premiumGuard]
+  },
+  {
+    path: 'instagram-admin',
+    loadComponent: () => import('./pages/instagram-admin/instagram-admin.component').then(m => m.InstagramAdminComponent),
     canActivate: [authGuard, subscriptionGuard]
   },
   {
-    path: 'analytics-dashboard',
-    loadComponent: () => import('./pages/analytics-dashboard/analytics-dashboard.component').then(m => m.AnalyticsDashboardComponent),
+    path: 'analytics',
+    loadComponent: () => import('./pages/analytics/analytics.component').then(m => m.AnalyticsComponent),
     canActivate: [authGuard, subscriptionGuard]
+  },
+  {
+    path: 'analytics-pro',
+    loadComponent: () => import('./pages/analytics-pro/analytics-pro.component').then(m => m.AnalyticsProComponent),
+    canActivate: [authGuard, subscriptionGuard, premiumGuard]
+  },
+  // Redirect old analytics-dashboard route to new analytics page
+  {
+    path: 'analytics-dashboard',
+    redirectTo: '/analytics',
+    pathMatch: 'full'
   },
   {
     path: 'tenant-settings',
@@ -108,6 +159,24 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/asset-library/asset-library.component').then(m => m.AssetLibraryComponent),
     canActivate: [authGuard, subscriptionGuard]
   },
+
+  // Support Ticket Routes
+  {
+    path: 'support',
+    loadComponent: () => import('./pages/support/support-dashboard.component').then(m => m.SupportDashboardComponent),
+    canActivate: [authGuard, subscriptionGuard]
+  },
+  {
+    path: 'support/create',
+    loadComponent: () => import('./pages/support/create-ticket.component').then(m => m.CreateTicketComponent),
+    canActivate: [authGuard, subscriptionGuard]
+  },
+  {
+    path: 'support/:id',
+    loadComponent: () => import('./pages/support/ticket-detail.component').then(m => m.TicketDetailComponent),
+    canActivate: [authGuard, subscriptionGuard]
+  },
+
   {
     path: 'packages',
     loadComponent: () => import('./pages/page-renderer/page-renderer.component').then(m => m.PageRendererComponent),
@@ -140,6 +209,18 @@ export const routes: Routes = [
       {
         path: 'tenants/:id/edit',
         loadComponent: () => import('./pages/super-admin/tenants/tenant-edit.component').then(m => m.TenantEditComponent)
+      },
+      {
+        path: 'tickets',
+        loadComponent: () => import('./pages/super-admin/tickets/ticket-list.component').then(m => m.TicketListComponent)
+      },
+      {
+        path: 'tickets/:id',
+        loadComponent: () => import('./pages/super-admin/tickets/ticket-admin-detail.component').then(m => m.TicketAdminDetailComponent)
+      },
+      {
+        path: 'system',
+        loadComponent: () => import('./pages/super-admin/system-utils/system-utils.component').then(m => m.SystemUtilsComponent)
       }
     ]
   },

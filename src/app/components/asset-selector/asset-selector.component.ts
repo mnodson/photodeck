@@ -3,7 +3,22 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Asset, AssetType, formatFileSize } from '../../models/asset.model';
 import { AssetService } from '../../services/asset.service';
+import { PortfolioAdminService } from '../../services/portfolio-admin.service';
 import { Auth } from '@angular/fire/auth';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef } from '@angular/core';
+import { getThumbnailUrl } from '../../utils/thumbnail.utils';
+
+type AssetSource = 'library' | 'portfolio';
+
+interface SelectableItem {
+  id: string;
+  name: string;
+  url: string;
+  thumbnailUrl?: string;
+  type: 'image' | 'video';
+  source: AssetSource;
+}
 
 @Component({
   selector: 'app-asset-selector',
@@ -21,6 +36,30 @@ import { Auth } from '@angular/fire/auth';
         </button>
       </div>
 
+      <!-- Source Toggle -->
+      <div class="source-toggle">
+        <button
+          class="source-btn"
+          [class.active]="activeSource() === 'library'"
+          (click)="setSource('library')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+          Asset Library
+        </button>
+        <button
+          class="source-btn"
+          [class.active]="activeSource() === 'portfolio'"
+          (click)="setSource('portfolio')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          Portfolio Images
+        </button>
+      </div>
+
       <div class="modal-toolbar">
         <div class="toolbar-filters">
           <button
@@ -35,62 +74,75 @@ import { Auth } from '@angular/fire/auth';
             (click)="setFilterType('image')">
             Images
           </button>
-          <button
-            class="filter-btn"
-            [class.active]="filterType() === 'video'"
-            (click)="setFilterType('video')">
-            Videos
-          </button>
+          @if (activeSource() === 'library') {
+            <button
+              class="filter-btn"
+              [class.active]="filterType() === 'video'"
+              (click)="setFilterType('video')">
+              Videos
+            </button>
+          }
         </div>
 
-        <label class="btn-upload">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="17 8 12 3 7 8"></polyline>
-            <line x1="12" y1="3" x2="12" y2="15"></line>
-          </svg>
-          Upload
-          <input
-            type="file"
-            accept="image/*,video/*"
-            (change)="onFileSelected($event)"
-            [disabled]="uploading()">
-        </label>
+        @if (activeSource() === 'library') {
+          <label class="btn-upload">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            Upload
+            <input
+              type="file"
+              accept="image/*,video/*"
+              (change)="onFileSelected($event)"
+              [disabled]="uploading()">
+          </label>
+        }
       </div>
 
       <div class="modal-content">
         @if (loading()) {
           <div class="loading-state">
             <div class="spinner"></div>
-            <p>Loading assets...</p>
+            <p>Loading {{ activeSource() === 'portfolio' ? 'portfolio images' : 'assets' }}...</p>
           </div>
-        } @else if (filteredAssets().length === 0) {
+        } @else if (filteredItems().length === 0) {
           <div class="empty-state">
             <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
               <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
               <circle cx="8.5" cy="8.5" r="1.5"></circle>
               <polyline points="21 15 16 10 5 21"></polyline>
             </svg>
-            <p>No assets available</p>
+            @if (activeSource() === 'portfolio') {
+              <p>No portfolio images available</p>
+              <span class="empty-hint">Upload images in the Portfolio section first</span>
+            } @else {
+              <p>No assets available</p>
+              <span class="empty-hint">Upload assets using the button above</span>
+            }
           </div>
         } @else {
           <div class="assets-grid">
-            @for (asset of filteredAssets(); track asset.id) {
+            @for (item of filteredItems(); track item.id) {
               <div
                 class="asset-item"
-                [class.selected]="selectedAsset()?.id === asset.id"
-                (click)="selectAsset(asset)">
-                @if (asset.type === 'image') {
-                  <img [src]="asset.url" [alt]="asset.name" loading="lazy">
-                } @else if (asset.type === 'video') {
-                  <video [src]="asset.url" preload="metadata"></video>
+                [class.selected]="selectedItem()?.id === item.id"
+                (click)="selectItem(item)">
+                @if (item.type === 'image') {
+                  <img [src]="item.thumbnailUrl || getThumbUrl(item.url)" [alt]="item.name" loading="lazy" decoding="async" (error)="onImageError($event, item.url)">
+                } @else if (item.type === 'video') {
+                  <video [src]="item.url" preload="metadata"></video>
                   <div class="video-badge">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="white" stroke="none">
                       <polygon points="5 3 19 12 5 21 5 3"></polygon>
                     </svg>
                   </div>
                 }
-                <div class="asset-name">{{ asset.name }}</div>
+                <div class="asset-name">{{ item.name }}</div>
+                @if (item.source === 'portfolio') {
+                  <div class="source-badge">Portfolio</div>
+                }
               </div>
             }
           </div>
@@ -101,7 +153,7 @@ import { Auth } from '@angular/fire/auth';
         <button class="btn-secondary" (click)="cancel()">Cancel</button>
         <button
           class="btn-primary"
-          [disabled]="!selectedAsset()"
+          [disabled]="!selectedItem()"
           (click)="confirm()">
           Select Asset
         </button>
@@ -123,8 +175,8 @@ import { Auth } from '@angular/fire/auth';
       left: 50%;
       transform: translate(-50%, -50%);
       width: 90%;
-      max-width: 800px;
-      max-height: 80vh;
+      max-width: 900px;
+      max-height: 85vh;
       background: var(--dark-bg);
       border: 1px solid rgba(192, 132, 252, 0.3);
       border-radius: 16px;
@@ -138,7 +190,7 @@ import { Auth } from '@angular/fire/auth';
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 1.5rem;
+      padding: 1.25rem 1.5rem;
       border-bottom: 1px solid rgba(192, 132, 252, 0.2);
 
       h3 {
@@ -158,6 +210,51 @@ import { Auth } from '@angular/fire/auth';
 
         &:hover {
           color: var(--light-purple);
+        }
+      }
+    }
+
+    .source-toggle {
+      display: flex;
+      gap: 0.5rem;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid rgba(192, 132, 252, 0.15);
+      background: rgba(15, 10, 25, 0.4);
+    }
+
+    .source-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex: 1;
+      padding: 0.75rem 1rem;
+      background: transparent;
+      border: 1px solid rgba(192, 132, 252, 0.2);
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      justify-content: center;
+
+      svg {
+        opacity: 0.7;
+      }
+
+      &:hover {
+        border-color: rgba(192, 132, 252, 0.4);
+        color: var(--light-purple);
+        background: rgba(192, 132, 252, 0.05);
+      }
+
+      &.active {
+        background: rgba(192, 132, 252, 0.15);
+        border-color: var(--primary-purple);
+        color: var(--primary-purple);
+
+        svg {
+          opacity: 1;
         }
       }
     }
@@ -308,6 +405,27 @@ import { Auth } from '@angular/fire/auth';
         overflow: hidden;
         text-overflow: ellipsis;
       }
+
+      .source-badge {
+        position: absolute;
+        top: 0.5rem;
+        left: 0.5rem;
+        padding: 0.2rem 0.5rem;
+        background: rgba(192, 132, 252, 0.9);
+        border-radius: 4px;
+        color: white;
+        font-size: 0.65rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+    }
+
+    .empty-hint {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      opacity: 0.7;
+      margin-top: 0.25rem;
     }
 
     .modal-footer {
@@ -377,27 +495,47 @@ import { Auth } from '@angular/fire/auth';
 })
 export class AssetSelectorComponent implements OnInit {
   private assetService = inject(AssetService);
+  private portfolioService = inject(PortfolioAdminService);
   private auth = inject(Auth);
+  private destroyRef = inject(DestroyRef);
 
-  assets = signal<Asset[]>([]);
-  filteredAssets = signal<Asset[]>([]);
+  // Source selection
+  activeSource = signal<AssetSource>('library');
+
+  // Items from both sources
+  libraryItems = signal<SelectableItem[]>([]);
+  portfolioItems = signal<SelectableItem[]>([]);
+  filteredItems = signal<SelectableItem[]>([]);
+
   loading = signal(true);
   uploading = signal(false);
-  filterType = signal<AssetType | 'all'>('all');
-  selectedAsset = signal<Asset | null>(null);
+  filterType = signal<'image' | 'video' | 'all'>('all');
+  selectedItem = signal<SelectableItem | null>(null);
 
   assetSelected = output<string>(); // Emits the URL of selected asset
   cancelled = output<void>();
 
   ngOnInit() {
     this.loadAssets();
+    this.loadPortfolioImages();
   }
 
   loadAssets() {
-    this.loading.set(true);
-    this.assetService.getAssets().subscribe({
+    this.assetService.getAssets().pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: (assets) => {
-        this.assets.set(assets);
+        const items: SelectableItem[] = assets
+          .filter(a => a.type === 'image' || a.type === 'video')
+          .map(asset => ({
+            id: asset.id,
+            name: asset.name,
+            url: asset.url,
+            thumbnailUrl: asset.thumbnailUrl,
+            type: asset.type as 'image' | 'video',
+            source: 'library' as AssetSource,
+          }));
+        this.libraryItems.set(items);
         this.applyFilters();
         this.loading.set(false);
       },
@@ -408,23 +546,56 @@ export class AssetSelectorComponent implements OnInit {
     });
   }
 
-  applyFilters() {
-    let filtered = this.assets();
-
-    if (this.filterType() !== 'all') {
-      filtered = filtered.filter(asset => asset.type === this.filterType());
-    }
-
-    this.filteredAssets.set(filtered);
+  loadPortfolioImages() {
+    this.portfolioService.queryImages({ visibleOnly: false }).pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: (images) => {
+        const items: SelectableItem[] = images.map(img => ({
+          id: img.id || '',
+          name: img.caption || img.filename || 'Portfolio Image',
+          url: img.url,
+          thumbnailUrl: img.thumbnailUrl,
+          type: 'image' as const,
+          source: 'portfolio' as AssetSource,
+        }));
+        this.portfolioItems.set(items);
+        this.applyFilters();
+      },
+      error: (error) => {
+        console.error('Error loading portfolio images:', error);
+      }
+    });
   }
 
-  setFilterType(type: AssetType | 'all') {
+  applyFilters() {
+    const source = this.activeSource();
+    let items = source === 'library' ? this.libraryItems() : this.portfolioItems();
+
+    if (this.filterType() !== 'all') {
+      items = items.filter(item => item.type === this.filterType());
+    }
+
+    this.filteredItems.set(items);
+  }
+
+  setSource(source: AssetSource) {
+    this.activeSource.set(source);
+    this.selectedItem.set(null);
+    // Reset to 'all' filter when switching sources
+    if (source === 'portfolio') {
+      this.filterType.set('all');
+    }
+    this.applyFilters();
+  }
+
+  setFilterType(type: 'image' | 'video' | 'all') {
     this.filterType.set(type);
     this.applyFilters();
   }
 
-  selectAsset(asset: Asset) {
-    this.selectedAsset.set(asset);
+  selectItem(item: SelectableItem) {
+    this.selectedItem.set(item);
   }
 
   onFileSelected(event: Event) {
@@ -441,7 +612,15 @@ export class AssetSelectorComponent implements OnInit {
     try {
       const asset = await this.assetService.uploadAsset(file, userId);
       this.loadAssets();
-      this.selectedAsset.set(asset);
+      // Select the newly uploaded asset
+      this.selectedItem.set({
+        id: asset.id,
+        name: asset.name,
+        url: asset.url,
+        thumbnailUrl: asset.thumbnailUrl,
+        type: asset.type as 'image' | 'video',
+        source: 'library',
+      });
     } catch (error) {
       console.error('Error uploading file:', error);
     } finally {
@@ -450,13 +629,26 @@ export class AssetSelectorComponent implements OnInit {
   }
 
   confirm() {
-    const asset = this.selectedAsset();
-    if (asset) {
-      this.assetSelected.emit(asset.url);
+    const item = this.selectedItem();
+    if (item) {
+      this.assetSelected.emit(item.url);
     }
   }
 
   cancel() {
     this.cancelled.emit();
+  }
+
+  /** Get thumbnail URL for grid display */
+  getThumbUrl(url: string): string {
+    return getThumbnailUrl(url);
+  }
+
+  /** Fallback to original if thumbnail doesn't exist */
+  onImageError(event: Event, originalUrl: string) {
+    const img = event.target as HTMLImageElement;
+    if (img.src !== originalUrl) {
+      img.src = originalUrl;
+    }
   }
 }

@@ -205,6 +205,31 @@ export class PaymentService {
   }
 
   /**
+   * Sync invoices from Stripe
+   */
+  syncInvoicesFromStripe(tenantId: string): Observable<{ success: boolean; invoiceCount: number }> {
+    this.loading.set(true);
+    this.error.set(null);
+
+    const syncInvoices = httpsCallable<
+      { tenantId: string },
+      { success: boolean; invoiceCount: number; message: string }
+    >(this.functions, 'syncInvoicesFromStripe');
+
+    return from(syncInvoices({ tenantId })).pipe(
+      map((result) => {
+        this.loading.set(false);
+        return { success: result.data.success, invoiceCount: result.data.invoiceCount };
+      }),
+      catchError((err) => {
+        this.loading.set(false);
+        this.error.set(err.message || 'Failed to sync invoices');
+        return of({ success: false, invoiceCount: 0 });
+      })
+    );
+  }
+
+  /**
    * Cancel subscription at period end
    */
   cancelSubscription(tenantId: string, immediate: boolean = false): Observable<{ success: boolean }> {

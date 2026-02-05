@@ -17,4 +17,6 @@ export interface Environment {
     token: string;
   };
   allowedAdminEmails: string[];
+  /** Default tenant slug for local development (only used when no other resolution strategy succeeds) */
+  devTenantSlug?: string;
 }

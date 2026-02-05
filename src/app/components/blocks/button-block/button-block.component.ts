@@ -138,7 +138,7 @@ import { ContentBlock, ButtonBlockConfig } from '../../../models/page-layout.mod
       border: none;
       cursor: pointer;
       transition: all 0.3s ease;
-      border-radius: 8px;
+      border-radius: var(--page-border-radius, 8px);
       font-family: inherit;
     }
 
@@ -176,48 +176,48 @@ import { ContentBlock, ButtonBlockConfig } from '../../../models/page-layout.mod
 
     /* Primary variant */
     .btn-primary {
-      background: var(--gradient-primary, linear-gradient(135deg, #8b5cf6, #c084fc));
+      background: linear-gradient(135deg, var(--primary-color, #c084fc), var(--accent-color, #8b5cf6));
       color: white;
-      box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+      box-shadow: 0 4px 15px color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
     }
 
     .btn-primary:hover {
       transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(139, 92, 246, 0.4);
+      box-shadow: 0 6px 20px color-mix(in srgb, var(--primary-color, #c084fc) 40%, transparent);
     }
 
     /* Secondary variant */
     .btn-secondary {
-      background: rgba(192, 132, 252, 0.2);
-      color: var(--light-purple, #c084fc);
-      border: 1px solid rgba(192, 132, 252, 0.3);
+      background: color-mix(in srgb, var(--primary-color, #c084fc) 20%, transparent);
+      color: var(--primary-color, #c084fc);
+      border: 1px solid color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
     }
 
     .btn-secondary:hover {
-      background: rgba(192, 132, 252, 0.3);
-      border-color: rgba(192, 132, 252, 0.5);
+      background: color-mix(in srgb, var(--primary-color, #c084fc) 30%, transparent);
+      border-color: color-mix(in srgb, var(--primary-color, #c084fc) 50%, transparent);
     }
 
     /* Outline variant */
     .btn-outline {
       background: transparent;
-      color: var(--primary-purple, #8b5cf6);
-      border: 2px solid var(--primary-purple, #8b5cf6);
+      color: var(--primary-color, #c084fc);
+      border: 2px solid var(--primary-color, #c084fc);
     }
 
     .btn-outline:hover {
-      background: rgba(139, 92, 246, 0.1);
+      background: color-mix(in srgb, var(--primary-color, #c084fc) 10%, transparent);
     }
 
     /* Ghost variant */
     .btn-ghost {
       background: transparent;
-      color: var(--light-purple, #c084fc);
+      color: var(--primary-color, #c084fc);
       border: none;
     }
 
     .btn-ghost:hover {
-      background: rgba(192, 132, 252, 0.1);
+      background: color-mix(in srgb, var(--primary-color, #c084fc) 10%, transparent);
     }
 
     @media (max-width: 768px) {

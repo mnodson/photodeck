@@ -6,20 +6,29 @@ import { firstValueFrom } from 'rxjs';
 import { PersonalGalleryService } from '../../services/personal-gallery.service';
 import { ImageService } from '../../services/image.service';
 import { FirebaseStorageService } from '../../services/firebase-storage.service';
+import { GalleryDeliveryService } from '../../services/gallery-delivery.service';
 import { AuthService } from '../../services/auth.service';
 import { AnalyticsService } from '../../services/analytics.service';
 import { ContactMessageService } from '../../services/contact-message.service';
 import { AdminSubnavComponent } from '../../components/admin-subnav.component';
+import { GalleryThemeSettingsComponent } from '../../components/gallery-theme-settings';
+import { GalleryCreationWizardComponent, GalleryCreationData } from '../../components/gallery-creation-wizard/gallery-creation-wizard.component';
+import { getThumbnailUrl } from '../../utils/thumbnail.utils';
+import { getGalleryPresetTheme } from '../../config/gallery-preset-themes';
 import {
   PersonalGallery,
   GalleryStats,
-  CreateGalleryRequest
+  CreateGalleryRequest,
+  DeliveryFile,
+  GalleryDelivery,
+  GalleryTheme,
+  DEFAULT_DELIVERY_EXPIRATION_DAYS
 } from '../../models/gallery.model';
 
 @Component({
   selector: 'app-gallery-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, AdminSubnavComponent],
+  imports: [CommonModule, FormsModule, AdminSubnavComponent, GalleryThemeSettingsComponent, GalleryCreationWizardComponent],
   template: `
     <app-admin-subnav></app-admin-subnav>
     <div class="admin-container">
@@ -33,13 +42,21 @@ import {
           }
         </div>
         <div class="header-actions">
-          <button class="btn-primary" (click)="toggleCreateForm()">
-            {{ showCreateForm() ? 'Cancel' : 'Create New Gallery' }}
+          <button class="btn-primary" (click)="showWizard.set(true)">
+            Create New Gallery
           </button>
         </div>
       </header>
 
-      <!-- Create Gallery Form -->
+      <!-- Gallery Creation Wizard -->
+      @if (showWizard()) {
+        <app-gallery-creation-wizard
+          (close)="showWizard.set(false)"
+          (create)="onWizardCreate($event)">
+        </app-gallery-creation-wizard>
+      }
+
+      <!-- Create Gallery Form (Legacy - Hidden) -->
       @if (showCreateForm()) {
         <section class="create-form">
         <h2>Create New Gallery</h2>
@@ -176,6 +193,16 @@ import {
             </div>
           }
 
+          <!-- Gallery Theme Selection -->
+          @if (selectedFiles().length > 0 && !generatingThumbnails() && !convertingToWebP()) {
+            <div class="form-group theme-selector-section">
+              <app-gallery-theme-settings
+                [initialTheme]="selectedTheme()"
+                (themeChange)="onThemeChange($event)">
+              </app-gallery-theme-settings>
+            </div>
+          }
+
           <div class="form-actions">
             <button type="submit" class="btn-primary" [disabled]="creating() || uploading() || convertingToWebP()">
               {{ uploading() ? uploadProgress() : (creating() ? 'Creating...' : 'Create Gallery') }}
@@ -219,45 +246,19 @@ import {
               </div>
             </div>
 
-            <!-- Deployment Status -->
-            @if (deploymentStatus()) {
-              <div class="deployment-status" [class.status-ready]="deploymentStatus() === 'ready'" [class.status-error]="deploymentStatus() === 'error'">
-                @if (deploymentStatus() === 'checking' || deploymentStatus() === 'deploying') {
-                  <div class="status-icon">
-                    <div class="loading-spinner"></div>
-                  </div>
-                  <div class="status-content">
-                    <strong>Images Deploying...</strong>
-                    <p>Your images are being published. The gallery will be ready to view in a few moments.</p>
-                  </div>
-                }
-                @if (deploymentStatus() === 'ready') {
-                  <div class="status-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                      <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                    </svg>
-                  </div>
-                  <div class="status-content">
-                    <strong>Gallery Ready!</strong>
-                    <p>Your images are now live and the gallery is ready to view.</p>
-                  </div>
-                }
-                @if (deploymentStatus() === 'error') {
-                  <div class="status-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <line x1="12" y1="8" x2="12" y2="12"></line>
-                      <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                    </svg>
-                  </div>
-                  <div class="status-content">
-                    <strong>Deployment Check Timeout</strong>
-                    <p>The gallery has been created, but we couldn't confirm the images are live. Please check back in a few minutes.</p>
-                  </div>
-                }
+            <!-- Gallery Ready Status -->
+            <div class="deployment-status status-ready">
+              <div class="status-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
               </div>
-            }
+              <div class="status-content">
+                <strong>Gallery Ready!</strong>
+                <p>Your images are live and the gallery is ready to view.</p>
+              </div>
+            </div>
           </div>
         </section>
       }
@@ -304,21 +305,59 @@ import {
         <section class="stats-section">
           <h2>Statistics</h2>
           <div class="stats-grid">
-            <div class="stat-card">
-              <div class="stat-value">{{ stats()!.totalGalleries }}</div>
-              <div class="stat-label">Total Galleries</div>
+            <div class="stat-card stat-total">
+              <div class="stat-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                  <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                </svg>
+              </div>
+              <div class="stat-content">
+                <div class="stat-value">{{ stats()!.totalGalleries }}</div>
+                <div class="stat-label">Total Galleries</div>
+              </div>
+              <div class="stat-glow"></div>
             </div>
-            <div class="stat-card">
-              <div class="stat-value">{{ stats()!.activeGalleries }}</div>
-              <div class="stat-label">Active</div>
+            <div class="stat-card stat-active">
+              <div class="stat-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+              </div>
+              <div class="stat-content">
+                <div class="stat-value">{{ stats()!.activeGalleries }}</div>
+                <div class="stat-label">Active</div>
+              </div>
+              <div class="stat-glow"></div>
             </div>
-            <div class="stat-card">
-              <div class="stat-value">{{ stats()!.expiredGalleries }}</div>
-              <div class="stat-label">Expired</div>
+            <div class="stat-card stat-expired">
+              <div class="stat-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+              </div>
+              <div class="stat-content">
+                <div class="stat-value">{{ stats()!.expiredGalleries }}</div>
+                <div class="stat-label">Expired</div>
+              </div>
+              <div class="stat-glow"></div>
             </div>
-            <div class="stat-card">
-              <div class="stat-value">{{ stats()!.totalViews }}</div>
-              <div class="stat-label">Total Views</div>
+            <div class="stat-card stat-views">
+              <div class="stat-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </div>
+              <div class="stat-content">
+                <div class="stat-value">{{ stats()!.totalViews }}</div>
+                <div class="stat-label">Total Views</div>
+              </div>
+              <div class="stat-glow"></div>
             </div>
           </div>
         </section>
@@ -329,6 +368,34 @@ import {
         <div class="section-header">
           <h2>Active Galleries</h2>
           <div class="filter-controls">
+            <div class="view-toggle">
+              <button
+                class="view-toggle-btn"
+                [class.active]="viewMode() === 'table'"
+                (click)="viewMode.set('table')"
+                title="Table view">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                  <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                  <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                </svg>
+              </button>
+              <button
+                class="view-toggle-btn"
+                [class.active]="viewMode() === 'cards'"
+                (click)="viewMode.set('cards')"
+                title="Card view">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="14" width="7" height="7"></rect>
+                  <rect x="3" y="14" width="7" height="7"></rect>
+                </svg>
+              </button>
+            </div>
             <button
               class="btn-secondary"
               (click)="loadGalleries()"
@@ -351,30 +418,369 @@ import {
         }
 
         @if (!loading()) {
-          <div class="galleries-grid">
-            @if (galleries().length === 0) {
-              <div class="empty-state">
-                <p>No galleries found. Create your first gallery above!</p>
-              </div>
-            }
+          @if (galleries().length === 0) {
+            <div class="empty-state">
+              <p>No galleries found. Create your first gallery above!</p>
+            </div>
+          }
 
-            @for (gallery of galleries(); track gallery.id) {
-              <div
-                class="gallery-card"
-                [class.expired]="isExpired(gallery)"
-                (click)="closeDropdown()">
-                <div class="gallery-card-header">
-                  <div class="gallery-info">
-                    <h3>{{ gallery.title }}</h3>
-                    <p class="client-name">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                        <circle cx="12" cy="7" r="4"></circle>
-                      </svg>
-                      {{ gallery.clientName }}
-                    </p>
-                  </div>
+          <!-- Table View -->
+          @if (viewMode() === 'table' && galleries().length > 0) {
+            <div class="galleries-table-container">
+              <table class="galleries-table">
+                <thead>
+                  <tr>
+                    <th class="col-title">Gallery</th>
+                    <th class="col-client">Client</th>
+                    <th class="col-theme">Style</th>
+                    <th class="col-progress">Progress</th>
+                    <th class="col-actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (gallery of galleries(); track gallery.id) {
+                    <tr
+                      [class.expired]="isExpired(gallery)"
+                      [class.expanded]="expandedRowId() === gallery.id"
+                      (click)="toggleExpandedRow(gallery.id, $event)">
+                      <td class="col-title">
+                        <div class="table-title-cell">
+                          <svg
+                            class="expand-icon"
+                            [class.rotated]="expandedRowId() === gallery.id"
+                            xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                          </svg>
+                          <span class="gallery-title">{{ gallery.title }}</span>
+                          @if (gallery.password) {
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="lock-icon">
+                              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            </svg>
+                          }
+                        </div>
+                      </td>
+                      <td class="col-client">{{ gallery.clientName }}</td>
+                      <td class="col-theme">
+                        <span class="theme-badge">{{ getThemeName(gallery) }}</span>
+                      </td>
+                      <td class="col-progress">
+                        <div class="progress-dots">
+                          <div class="progress-dot completed">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                              <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                            <span class="progress-tooltip">Created<small>{{ gallery.createdAt | date:'MMM d' }}</small></span>
+                          </div>
+                          <div class="progress-connector" [class.completed]="gallery.lastAccessedAt"></div>
+                          <div class="progress-dot" [class.completed]="gallery.lastAccessedAt">
+                            @if (gallery.lastAccessedAt) {
+                              <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                              </svg>
+                            }
+                            <span class="progress-tooltip">
+                              Viewed
+                              <small>{{ gallery.lastAccessedAt ? (gallery.lastAccessedAt | date:'MMM d') : 'Pending' }}</small>
+                            </span>
+                          </div>
+                          <div class="progress-connector" [class.completed]="gallery.clientSelections?.isSubmitted"></div>
+                          <div class="progress-dot" [class.completed]="gallery.clientSelections?.isSubmitted">
+                            @if (gallery.clientSelections?.isSubmitted) {
+                              <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                              </svg>
+                            }
+                            <span class="progress-tooltip">
+                              Selections
+                              <small>{{ gallery.clientSelections?.submittedAt ? (gallery.clientSelections?.submittedAt | date:'MMM d') : 'Pending' }}</small>
+                            </span>
+                          </div>
+                          <div class="progress-connector" [class.completed]="gallery.clientSelections?.delivery?.status === 'ready'"></div>
+                          <div class="progress-dot" [class.completed]="gallery.clientSelections?.delivery?.status === 'ready'">
+                            @if (gallery.clientSelections?.delivery?.status === 'ready') {
+                              <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                              </svg>
+                            }
+                            <span class="progress-tooltip">
+                              Delivered
+                              <small>{{ gallery.clientSelections?.delivery?.status === 'ready' ? (gallery.clientSelections?.delivery?.files?.length + ' files') : 'Pending' }}</small>
+                            </span>
+                          </div>
+                          <div class="progress-connector" [class.completed]="gallery.clientSelections?.delivery?.clientDownloadedAt"></div>
+                          <div class="progress-dot" [class.completed]="gallery.clientSelections?.delivery?.clientDownloadedAt">
+                            @if (gallery.clientSelections?.delivery?.clientDownloadedAt) {
+                              <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                              </svg>
+                            }
+                            <span class="progress-tooltip">
+                              Downloaded
+                              <small>{{ gallery.clientSelections?.delivery?.clientDownloadedAt ? (gallery.clientSelections?.delivery?.clientDownloadedAt | date:'MMM d') : 'Pending' }}</small>
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="col-actions">
+                        <div class="table-actions">
+                          <button class="btn-table-action" (click)="copyShareUrl(gallery.shareToken); $event.stopPropagation()" title="Copy link">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                          </button>
+                          <button class="btn-table-action" (click)="openGallery(getShareUrl(gallery.shareToken)); $event.stopPropagation()" title="View gallery">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                              <polyline points="15 3 21 3 21 9"></polyline>
+                              <line x1="10" y1="14" x2="21" y2="3"></line>
+                            </svg>
+                          </button>
+                          <div class="dropdown-container">
+                            <button
+                              class="btn-table-action"
+                              (click)="toggleDropdown(gallery.id, $event)"
+                              [class.active]="openDropdownId() === gallery.id"
+                              title="More actions">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="1"></circle>
+                                <circle cx="12" cy="5" r="1"></circle>
+                                <circle cx="12" cy="19" r="1"></circle>
+                              </svg>
+                            </button>
+                            @if (openDropdownId() === gallery.id) {
+                              <div class="dropdown-menu" (click)="$event.stopPropagation()">
+                                <button class="dropdown-item" (click)="extendGallery(gallery.id, 7); closeDropdown()" [disabled]="!gallery.isActive">
+                                  Extend 7 Days
+                                </button>
+                                <button class="dropdown-item" (click)="extendGallery(gallery.id, 30); closeDropdown()" [disabled]="!gallery.isActive">
+                                  Extend 30 Days
+                                </button>
+                                <button class="dropdown-item" (click)="regeneratePassword(gallery.id, gallery.title); closeDropdown()">
+                                  Regenerate Password
+                                </button>
+                                @if (gallery.clientSelections?.isSubmitted && !gallery.clientSelections?.deliveredAt) {
+                                  <button class="dropdown-item confirm-delivery" (click)="openDeliveryModal(gallery); closeDropdown()">
+                                    Upload Deliverables
+                                  </button>
+                                }
+                                <button class="dropdown-item delete" (click)="deleteGallery(gallery.id); closeDropdown()">
+                                  Delete
+                                </button>
+                              </div>
+                            }
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                    <!-- Expanded Details Row -->
+                    @if (expandedRowId() === gallery.id) {
+                      <tr class="expanded-row">
+                        <td colspan="5">
+                          <div class="expanded-content">
+                            <div class="expanded-grid">
+                              <!-- Left: Gallery Info -->
+                              <div class="expanded-section">
+                                <h4>Gallery Details</h4>
+                                <div class="detail-list">
+                                  @if (gallery.description) {
+                                    <div class="detail-item">
+                                      <span class="detail-label">Description</span>
+                                      <span class="detail-value">{{ gallery.description }}</span>
+                                    </div>
+                                  }
+                                  <div class="detail-item">
+                                    <span class="detail-label">Images</span>
+                                    <span class="detail-value">{{ gallery.imageUrls.length }} photos</span>
+                                  </div>
+                                  <div class="detail-item">
+                                    <span class="detail-label">Created</span>
+                                    <span class="detail-value">{{ gallery.createdAt | date:'MMM d, y' }}</span>
+                                  </div>
+                                  <div class="detail-item">
+                                    <span class="detail-label">Expires</span>
+                                    <span class="detail-value" [class.warning]="isExpiringSoon(gallery)">{{ gallery.expiresAt | date:'MMM d, y' }}</span>
+                                  </div>
+                                  <div class="detail-item">
+                                    <span class="detail-label">Views</span>
+                                    <span class="detail-value">{{ gallery.accessCount }}</span>
+                                  </div>
+                                  @if (gallery.clientEmail) {
+                                    <div class="detail-item">
+                                      <span class="detail-label">Client Email</span>
+                                      <span class="detail-value">{{ gallery.clientEmail }}</span>
+                                    </div>
+                                  }
+                                </div>
+                              </div>
+
+                              <!-- Middle: Selections Info -->
+                              <div class="expanded-section">
+                                <h4>Client Selections</h4>
+                                @if (gallery.clientSelections?.isSubmitted) {
+                                  <div class="detail-list">
+                                    <div class="detail-item">
+                                      <span class="detail-label">Status</span>
+                                      <span class="detail-value success">Submitted</span>
+                                    </div>
+                                    <div class="detail-item">
+                                      <span class="detail-label">For Delivery</span>
+                                      <span class="detail-value">{{ gallery.clientSelections?.cart?.length || 0 }} images</span>
+                                    </div>
+                                    <div class="detail-item">
+                                      <span class="detail-label">Favorites</span>
+                                      <span class="detail-value">{{ gallery.clientSelections?.favorites?.length || 0 }} images</span>
+                                    </div>
+                                    <div class="detail-item">
+                                      <span class="detail-label">Submitted</span>
+                                      <span class="detail-value">{{ gallery.clientSelections?.submittedAt | date:'MMM d, y h:mm a' }}</span>
+                                    </div>
+                                    @if (gallery.clientSelections?.notes) {
+                                      <div class="detail-item full-width">
+                                        <span class="detail-label">Notes</span>
+                                        <span class="detail-value notes">{{ gallery.clientSelections?.notes }}</span>
+                                      </div>
+                                    }
+                                  </div>
+                                  <div class="expanded-actions">
+                                    <button class="btn-expanded" (click)="openSelectionsModal(gallery); $event.stopPropagation()">
+                                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                      </svg>
+                                      View Selections
+                                    </button>
+                                    @if (!gallery.clientSelections?.delivery || gallery.clientSelections?.delivery?.status !== 'ready') {
+                                      <button class="btn-expanded primary" (click)="openDeliveryModal(gallery); $event.stopPropagation()">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                          <polyline points="17 8 12 3 7 8"></polyline>
+                                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                                        </svg>
+                                        Upload Deliverables
+                                      </button>
+                                    }
+                                  </div>
+                                } @else {
+                                  <div class="empty-section">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                      <circle cx="12" cy="12" r="10"></circle>
+                                      <polyline points="12 6 12 12 16 14"></polyline>
+                                    </svg>
+                                    <span>Awaiting client selections</span>
+                                  </div>
+                                }
+                              </div>
+
+                              <!-- Right: Share Link -->
+                              <div class="expanded-section">
+                                <h4>Share Link</h4>
+                                <div class="share-link-box">
+                                  <input
+                                    type="text"
+                                    [value]="getShareUrl(gallery.shareToken)"
+                                    readonly
+                                    (click)="$event.stopPropagation()">
+                                  <div class="share-actions">
+                                    <button class="btn-expanded" (click)="copyShareUrl(gallery.shareToken); $event.stopPropagation()">
+                                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                      </svg>
+                                      Copy
+                                    </button>
+                                    <button class="btn-expanded" (click)="openGallery(getShareUrl(gallery.shareToken)); $event.stopPropagation()">
+                                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                        <polyline points="15 3 21 3 21 9"></polyline>
+                                        <line x1="10" y1="14" x2="21" y2="3"></line>
+                                      </svg>
+                                      Open
+                                    </button>
+                                  </div>
+                                </div>
+                                @if (gallery.password) {
+                                  <div class="password-info">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                    </svg>
+                                    <span>Password protected</span>
+                                  </div>
+                                }
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <!-- Card View -->
+          @if (viewMode() === 'cards' && galleries().length > 0) {
+            <div class="galleries-grid">
+              @for (gallery of galleries(); track gallery.id) {
+                <div
+                  class="gallery-card"
+                  [class.expired]="isExpired(gallery)"
+                  (click)="closeDropdown()">
+                  <div class="gallery-card-header">
+                    <div class="gallery-info">
+                      <h3>{{ gallery.title }}</h3>
+                      <p class="client-name">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                          <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        {{ gallery.clientName }}
+                      </p>
+                    </div>
                   <div class="header-actions">
+                    @if (gallery.uploadSources?.hasLightroomUploads || gallery.metadata?.createdFrom === 'lightroom') {
+                      <div class="gallery-status lightroom-badge" title="Uploaded from Lightroom Classic">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
+                          <line x1="7" y1="2" x2="7" y2="22"></line>
+                          <line x1="17" y1="2" x2="17" y2="22"></line>
+                          <line x1="2" y1="12" x2="22" y2="12"></line>
+                          <line x1="2" y1="7" x2="7" y2="7"></line>
+                          <line x1="2" y1="17" x2="7" y2="17"></line>
+                          <line x1="17" y1="17" x2="22" y2="17"></line>
+                          <line x1="17" y1="7" x2="22" y2="7"></line>
+                        </svg>
+                        Lr
+                      </div>
+                    }
+                    @if (gallery.clientSelections?.delivery?.status === 'ready') {
+                      <div class="gallery-status delivery-ready">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        Delivered
+                      </div>
+                    } @else if (gallery.clientSelections?.delivery?.status === 'partial') {
+                      <div class="gallery-status delivery-partial">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <line x1="12" y1="8" x2="12" y2="12"></line>
+                          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        Partial
+                      </div>
+                    } @else if (gallery.clientSelections?.cart?.length) {
+                      <div class="gallery-status awaiting-delivery">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        Awaiting
+                      </div>
+                    }
                     <div class="gallery-status" [class.active]="!isExpired(gallery)">
                       {{ isExpired(gallery) ? 'Expired' : 'Active' }}
                     </div>
@@ -504,6 +910,12 @@ import {
                         <span>{{ gallery.lastAccessedAt | date:'MMM d' }}</span>
                       </div>
                     }
+                    <div class="meta-item theme">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+                      </svg>
+                      <span>{{ getThemeName(gallery) }}</span>
+                    </div>
                     @if (gallery.password) {
                       <div class="meta-item password">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -549,6 +961,17 @@ import {
                             <circle cx="12" cy="12" r="3"></circle>
                           </svg>
                           View Details
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-upload-deliverables"
+                          (click)="openDeliveryModal(gallery); $event.stopPropagation()">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                          </svg>
+                          {{ gallery.clientSelections?.delivery?.status === 'ready' ? 'Manage Delivery' : 'Upload Deliverables' }}
                         </button>
                       </div>
                     </div>
@@ -596,17 +1019,39 @@ import {
                       </div>
                     </div>
 
-                    <div class="timeline-item" [class.completed]="gallery.clientSelections?.deliveredAt">
+                    <div class="timeline-item" [class.completed]="gallery.clientSelections?.delivery?.status === 'ready'">
                       <div class="timeline-marker">
-                        @if (gallery.clientSelections?.deliveredAt) {
+                        @if (gallery.clientSelections?.delivery?.status === 'ready') {
                           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="20 6 9 17 4 12"></polyline>
                           </svg>
                         }
                       </div>
                       <div class="timeline-content">
-                        <div class="timeline-label">Delivered</div>
-                        <div class="timeline-date">{{ gallery.clientSelections?.deliveredAt ? (gallery.clientSelections?.deliveredAt | date:'MMM d, y') : 'Not yet' }}</div>
+                        <div class="timeline-label">Deliverables Ready</div>
+                        <div class="timeline-date">
+                          @if (gallery.clientSelections?.delivery?.status === 'ready') {
+                            {{ gallery.clientSelections?.delivery?.files?.length }} files
+                          } @else if (gallery.clientSelections?.delivery?.status === 'partial') {
+                            {{ gallery.clientSelections?.delivery?.files?.length }}/{{ gallery.clientSelections?.cart?.length }} uploaded
+                          } @else {
+                            Not yet
+                          }
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="timeline-item" [class.completed]="gallery.clientSelections?.delivery?.clientDownloadedAt">
+                      <div class="timeline-marker">
+                        @if (gallery.clientSelections?.delivery?.clientDownloadedAt) {
+                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                          </svg>
+                        }
+                      </div>
+                      <div class="timeline-content">
+                        <div class="timeline-label">Downloaded</div>
+                        <div class="timeline-date">{{ gallery.clientSelections?.delivery?.clientDownloadedAt ? (gallery.clientSelections?.delivery?.clientDownloadedAt | date:'MMM d, y') : 'Not yet' }}</div>
                       </div>
                     </div>
                   </div>
@@ -643,6 +1088,7 @@ import {
               </div>
             }
           </div>
+          }
         }
       </section>
 
@@ -674,7 +1120,7 @@ import {
                       <div class="selection-item">
                         <div class="selection-thumbnail">
                           <img
-                            [src]="getImageUrl(imagePath)"
+                            [src]="getThumbUrl(imagePath)"
                             [alt]="getFileName(imagePath)"
                             loading="lazy"
                             decoding="async">
@@ -702,7 +1148,7 @@ import {
                       <div class="selection-item">
                         <div class="selection-thumbnail">
                           <img
-                            [src]="getImageUrl(imagePath)"
+                            [src]="getThumbUrl(imagePath)"
                             [alt]="getFileName(imagePath)"
                             loading="lazy"
                             decoding="async">
@@ -750,6 +1196,222 @@ import {
           </div>
         </div>
       }
+
+      <!-- Delivery Upload Modal -->
+      @if (showDeliveryModal() && selectedGalleryForDelivery()) {
+        <section class="delivery-modal-overlay" (click)="closeDeliveryModal()">
+          <div class="delivery-modal" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+              <div class="header-info">
+                <h3>Upload Deliverables</h3>
+                <p class="gallery-title">{{ selectedGalleryForDelivery()!.title }} - {{ selectedGalleryForDelivery()!.clientName }}</p>
+              </div>
+              <button type="button" class="btn-close" (click)="closeDeliveryModal()">×</button>
+            </div>
+
+            <div class="modal-body" (click)="closeImagePicker()">
+              <!-- Delivery Status -->
+              @if (selectedGalleryForDelivery()!.clientSelections?.delivery?.status === 'ready') {
+                <div class="delivery-status-banner ready">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                  </svg>
+                  <div>
+                    <strong>Delivery Ready</strong>
+                    <p>{{ selectedGalleryForDelivery()!.clientSelections!.delivery!.files.length }} files uploaded. Client can download until {{ selectedGalleryForDelivery()!.clientSelections!.delivery!.downloadExpiresAt | date:'MMM d, y' }}</p>
+                  </div>
+                </div>
+              }
+
+              <!-- Cart Items to Match -->
+              <div class="delivery-section">
+                <h4>Client Selected Images ({{ selectedGalleryForDelivery()!.clientSelections?.cart?.length || 0 }})</h4>
+                <p class="section-description">Upload full-size originals for each selected image. Files should be 50MB or less.</p>
+
+                <div class="cart-items-grid">
+                  @for (imagePath of selectedGalleryForDelivery()!.clientSelections?.cart || []; track imagePath) {
+                    <div class="cart-item" [class.has-delivery]="hasDeliveryFile(imagePath)" [title]="getFileName(imagePath)">
+                      <div class="cart-thumbnail">
+                        <img [src]="getThumbUrl(imagePath)" [alt]="getFileName(imagePath)" loading="lazy">
+                        @if (hasDeliveryFile(imagePath)) {
+                          <div class="delivery-badge">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <!-- Upload Zone -->
+              <div class="delivery-section">
+                <h4>Upload Full-Size Files</h4>
+                <div
+                  class="delivery-upload-zone"
+                  (dragover)="onDragOver($event)"
+                  (dragleave)="onDragLeave($event)"
+                  (drop)="onDeliveryDrop($event)"
+                  [class.dragover]="isDragging()">
+                  <input
+                    type="file"
+                    id="deliveryFiles"
+                    accept="image/jpeg,image/jpg,image/png,image/tiff,image/webp,image/heic"
+                    multiple
+                    (change)="onDeliveryFilesSelected($event)"
+                    #deliveryFileInput
+                    style="display: none">
+                  <div class="upload-zone-content" (click)="deliveryFileInput.click()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="17 8 12 3 7 8"></polyline>
+                      <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <p>Drag and drop files here or click to browse</p>
+                    <span class="upload-hint">JPEG, PNG, TIFF, WebP, HEIC • Max 50MB per file</span>
+                  </div>
+                </div>
+
+                <!-- Pending Upload Files -->
+                @if (deliveryFilesToUpload().length > 0) {
+                  <div class="pending-uploads">
+                    <h5>Files to Upload ({{ deliveryFilesToUpload().length }})</h5>
+                    <div class="pending-files-list">
+                      @for (fileEntry of deliveryFilesToUpload(); track fileEntry.file.name; let i = $index) {
+                        <div class="pending-file-item">
+                          <div class="file-preview-thumb">
+                            <img [src]="getFilePreviewUrl(fileEntry.file)" [alt]="fileEntry.file.name">
+                          </div>
+                          <div class="file-info">
+                            <span class="file-name">{{ fileEntry.file.name }}</span>
+                            <span class="file-size">{{ formatFileSize(fileEntry.file.size) }}</span>
+                          </div>
+                          <div class="match-arrow">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <line x1="5" y1="12" x2="19" y2="12"></line>
+                              <polyline points="12 5 19 12 12 19"></polyline>
+                            </svg>
+                          </div>
+                          <div class="image-picker-container">
+                            <button
+                              type="button"
+                              class="image-picker-trigger"
+                              [class.has-selection]="fileEntry.matchedTo"
+                              (click)="toggleImagePicker(i, $event)">
+                              @if (fileEntry.matchedTo) {
+                                <img [src]="getThumbUrl(fileEntry.matchedTo)" [alt]="getFileName(fileEntry.matchedTo)">
+                                <span class="selected-indicator">
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                  </svg>
+                                </span>
+                              } @else {
+                                <span class="placeholder-text">Select</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <polyline points="6 9 12 15 18 9"></polyline>
+                                </svg>
+                              }
+                            </button>
+                            @if (openImagePickerIndex() === i) {
+                              <div class="image-picker-dropdown" (click)="$event.stopPropagation()">
+                                <div class="image-picker-grid">
+                                  @for (imagePath of getAvailableCartItemsForFile(fileEntry.matchedTo); track imagePath) {
+                                    <button
+                                      type="button"
+                                      class="image-picker-option"
+                                      [class.selected]="fileEntry.matchedTo === imagePath"
+                                      [title]="getFileName(imagePath)"
+                                      (click)="selectMatchImage(i, imagePath)">
+                                      <img [src]="getThumbUrl(imagePath)" [alt]="getFileName(imagePath)">
+                                      @if (fileEntry.matchedTo === imagePath) {
+                                        <span class="check-overlay">
+                                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                            <polyline points="20 6 9 17 4 12"></polyline>
+                                          </svg>
+                                        </span>
+                                      }
+                                    </button>
+                                  }
+                                  @if (getAvailableCartItemsForFile(fileEntry.matchedTo).length === 0) {
+                                    <div class="no-images-message">No images available</div>
+                                  }
+                                </div>
+                              </div>
+                            }
+                          </div>
+                          <button type="button" class="btn-remove-file" (click)="removeDeliveryFile(i)">×</button>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                <!-- Upload Progress -->
+                @if (uploadingDelivery()) {
+                  <div class="upload-progress-section">
+                    <div class="progress-spinner"></div>
+                    <span>{{ deliveryUploadProgress() }}</span>
+                  </div>
+                }
+              </div>
+
+              <!-- Expiration Settings -->
+              <div class="delivery-section">
+                <h4>Download Expiration</h4>
+                <div class="expiration-setting">
+                  <label for="deliveryExpiration">Downloads expire after:</label>
+                  <select id="deliveryExpiration" [(ngModel)]="deliveryExpirationDays" name="deliveryExpiration">
+                    <option [value]="7">7 days</option>
+                    <option [value]="14">14 days</option>
+                    <option [value]="30">30 days</option>
+                    <option [value]="60">60 days</option>
+                    <option [value]="90">90 days</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Optional Message -->
+              <div class="delivery-section">
+                <h4>Message to Client (Optional)</h4>
+                <textarea
+                  [(ngModel)]="deliveryMessage"
+                  name="deliveryMessage"
+                  placeholder="Add a personal message for your client..."
+                  rows="3"></textarea>
+              </div>
+            </div>
+
+            <div class="modal-footer">
+              <button
+                type="button"
+                class="btn-secondary"
+                (click)="closeDeliveryModal()"
+                [disabled]="uploadingDelivery()">
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="btn-primary"
+                (click)="uploadDeliveryFiles()"
+                [disabled]="deliveryFilesToUpload().length === 0 || uploadingDelivery() || !allFilesMatched()">
+                {{ uploadingDelivery() ? 'Uploading...' : 'Upload ' + deliveryFilesToUpload().length + ' Files' }}
+              </button>
+              @if (selectedGalleryForDelivery()!.clientSelections?.delivery?.files?.length) {
+                <button
+                  type="button"
+                  class="btn-finalize"
+                  (click)="finalizeDelivery()"
+                  [disabled]="uploadingDelivery() || selectedGalleryForDelivery()!.clientSelections?.delivery?.status === 'ready'">
+                  {{ selectedGalleryForDelivery()!.clientSelections?.delivery?.status === 'ready' ? 'Delivery Finalized' : 'Finalize & Notify Client' }}
+                </button>
+              }
+            </div>
+          </div>
+        </section>
+      }
     </div>
   `,
   styleUrls: ['./gallery-admin.component.scss']
@@ -760,6 +1422,7 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
   loading = signal(true);
   creating = signal(false);
   showCreateForm = signal(false);
+  showWizard = signal(false);
   createdShareUrl = signal('');
   showToast = signal(false);
   toastMessage = signal('');
@@ -771,6 +1434,17 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
   // Client selections modal state
   showSelectionsModal = signal(false);
   selectedGalleryForModal = signal<PersonalGallery | null>(null);
+
+  // Delivery modal state
+  showDeliveryModal = signal(false);
+  selectedGalleryForDelivery = signal<PersonalGallery | null>(null);
+  deliveryFilesToUpload = signal<{ file: File; matchedTo: string }[]>([]);
+  uploadingDelivery = signal(false);
+  deliveryUploadProgress = signal('');
+  deliveryExpirationDays = DEFAULT_DELIVERY_EXPIRATION_DAYS;
+  deliveryMessage = '';
+  isDragging = signal(false);
+  openImagePickerIndex = signal<number | null>(null);
 
   // File upload state
   selectedFiles = signal<File[]>([]);
@@ -784,11 +1458,14 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
   // Hero image selection (index of selected hero image, defaults to 0)
   selectedHeroIndex = signal<number>(0);
 
-  // Deployment status
-  deploymentStatus = signal<'checking' | 'deploying' | 'ready' | 'error' | null>(null);
-  private deploymentCheckInterval: any = null;
-  private deploymentCheckAttempts = 0;
-  private maxDeploymentCheckAttempts = 60; // 5 minutes max (60 * 5 seconds)
+  // Gallery theme selection
+  selectedTheme = signal<GalleryTheme | undefined>(undefined);
+
+  // View mode: 'cards' for detailed view, 'table' for compact list
+  viewMode = signal<'cards' | 'table'>('table');
+
+  // Expanded row in table view
+  expandedRowId = signal<string | null>(null);
 
   // Computed thumbnail size based on image count
   thumbnailSize = () => {
@@ -814,6 +1491,7 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
     private galleryService: PersonalGalleryService,
     public imageService: ImageService,
     private firebaseStorageService: FirebaseStorageService,
+    private deliveryService: GalleryDeliveryService,
     public authService: AuthService,
     private analytics: AnalyticsService,
     private router: Router,
@@ -830,11 +1508,6 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     // Clean up object URLs to prevent memory leaks
     this.imagePreviews().forEach(url => URL.revokeObjectURL(url));
-
-    // Clear deployment check interval
-    if (this.deploymentCheckInterval) {
-      clearInterval(this.deploymentCheckInterval);
-    }
   }
 
   loadGalleries() {
@@ -903,6 +1576,7 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
     this.convertingToWebP.set(false);
     this.conversionProgress.set('');
     this.selectedHeroIndex.set(0);
+    this.selectedTheme.set(undefined);
   }
 
   async onFilesSelected(event: Event) {
@@ -964,6 +1638,10 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
     if (index >= 0 && index < this.selectedFiles().length) {
       this.selectedHeroIndex.set(index);
     }
+  }
+
+  onThemeChange(theme: GalleryTheme | undefined) {
+    this.selectedTheme.set(theme);
   }
 
   private generateImagePreviews(files: File[]) {
@@ -1120,7 +1798,8 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
           imageUrls,
           heroImageUrl,
           expirationDays: this.newGallery.expirationDays || 30,
-          password: this.newGallery.password || undefined
+          password: this.newGallery.password || undefined,
+          theme: this.selectedTheme()
         };
 
         this.galleryService.createGallery(request).subscribe({
@@ -1141,9 +1820,6 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
             this.loadGalleries();
             this.loadStats();
             this.showToastMessage(`Gallery created successfully with ${imageUrls.length} images!`);
-
-            // Start checking deployment status
-            this.startDeploymentCheck(imageUrls[0]);
 
             // Scroll to success message
             setTimeout(() => {
@@ -1169,60 +1845,98 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  private startDeploymentCheck(firstImagePath: string) {
-    // Clear any existing interval
-    if (this.deploymentCheckInterval) {
-      clearInterval(this.deploymentCheckInterval);
+  /**
+   * Handle gallery creation from the wizard component
+   */
+  onWizardCreate(data: GalleryCreationData) {
+    if (data.files.length === 0) {
+      this.showToastMessage('Please select at least one image');
+      return;
     }
 
-    // Reset attempt counter
-    this.deploymentCheckAttempts = 0;
-    this.deploymentStatus.set('checking');
+    this.creating.set(true);
+    this.uploading.set(true);
+    this.uploadProgress.set('Uploading images...');
 
-    // Check immediately
-    this.checkImageDeployment(firstImagePath);
+    // Get tenant ID from auth service
+    const tenantId = this.authService.userProfile()?.tenantId;
+    if (!tenantId) {
+      this.showToastMessage('Tenant ID not found. Please log in again.');
+      this.creating.set(false);
+      this.uploading.set(false);
+      return;
+    }
 
-    // Then check every 5 seconds
-    this.deploymentCheckInterval = setInterval(() => {
-      this.checkImageDeployment(firstImagePath);
-    }, 5000);
-  }
+    // Generate a temporary gallery ID for storage organization
+    const tempGalleryId = `gallery-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
-  private checkImageDeployment(imagePath: string) {
-    this.deploymentCheckAttempts++;
+    // Upload images to Firebase Storage with tenant isolation
+    this.firebaseStorageService.uploadGalleryImages(
+      data.files,
+      tenantId,
+      tempGalleryId
+    ).subscribe({
+      next: (uploadResults) => {
+        this.uploadProgress.set('Creating gallery...');
 
-    // Get the full image URL
-    const imageUrl = this.imageService.getImageUrl(imagePath);
+        // Extract image URLs from upload results (full download URLs)
+        const imageUrls = uploadResults.map(result => result.url);
 
-    // Try to load the image
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
+        // Set the hero image URL based on selected index
+        const heroImageUrl = imageUrls[data.heroIndex];
 
-    img.onload = () => {
-      // Image loaded successfully - deployment is complete
-      this.deploymentStatus.set('ready');
-      if (this.deploymentCheckInterval) {
-        clearInterval(this.deploymentCheckInterval);
-        this.deploymentCheckInterval = null;
+        const request: CreateGalleryRequest = {
+          title: data.title,
+          clientName: data.clientName,
+          clientEmail: data.clientEmail || undefined,
+          description: data.description || undefined,
+          imageUrls,
+          heroImageUrl,
+          expirationDays: data.expirationDays,
+          password: data.password || undefined,
+          theme: data.theme
+        };
+
+        this.galleryService.createGallery(request).subscribe({
+          next: (response) => {
+            console.log('Gallery created successfully:', response);
+            this.createdShareUrl.set(response.shareUrl);
+            this.creating.set(false);
+            this.uploading.set(false);
+            this.uploadProgress.set('');
+
+            // Track gallery creation
+            this.analytics.trackAdminGalleryCreate(imageUrls.length);
+
+            // Close wizard
+            this.showWizard.set(false);
+
+            this.loadGalleries();
+            this.loadStats();
+            this.showToastMessage(`Gallery created successfully with ${imageUrls.length} images!`);
+
+            // Scroll to success message
+            setTimeout(() => {
+              document.querySelector('.success-banner')?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+          },
+          error: (error) => {
+            console.error('Error creating gallery:', error);
+            this.showToastMessage('Failed to create gallery: ' + error.message);
+            this.creating.set(false);
+            this.uploading.set(false);
+            this.uploadProgress.set('');
+          }
+        });
+      },
+      error: (error) => {
+        console.error('Error uploading images:', error);
+        this.showToastMessage('Failed to upload images: ' + error.message);
+        this.creating.set(false);
+        this.uploading.set(false);
+        this.uploadProgress.set('');
       }
-    };
-
-    img.onerror = () => {
-      // Image not accessible yet
-      if (this.deploymentCheckAttempts >= this.maxDeploymentCheckAttempts) {
-        // Max attempts reached - stop checking and show error
-        this.deploymentStatus.set('error');
-        if (this.deploymentCheckInterval) {
-          clearInterval(this.deploymentCheckInterval);
-          this.deploymentCheckInterval = null;
-        }
-      } else {
-        // Still deploying
-        this.deploymentStatus.set('deploying');
-      }
-    };
-
-    img.src = imageUrl + '?t=' + Date.now(); // Add cache buster
+    });
   }
 
   extendGallery(id: string, days: number) {
@@ -1332,7 +2046,7 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
   }
 
   getShareUrl(shareToken: string): string {
-    return `${window.location.origin}/#/gallery/shared/${shareToken}`;
+    return `${window.location.origin}/gallery/shared/${shareToken}`;
   }
 
   copyToClipboard(input: HTMLInputElement) {
@@ -1354,6 +2068,27 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Copy share URL directly without input element */
+  copyShareUrl(shareToken: string) {
+    const url = this.getShareUrl(shareToken);
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(url).then(() => {
+        this.showToastMessage('Link copied to clipboard!');
+      }).catch(() => {
+        this.showToastMessage('Failed to copy link');
+      });
+    } else {
+      // Fallback: create temporary input
+      const tempInput = document.createElement('input');
+      tempInput.value = url;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      this.showToastMessage('Link copied to clipboard!');
+    }
+  }
+
   private showToastMessage(message: string) {
     this.toastMessage.set(message);
     this.showToast.set(true);
@@ -1366,11 +2101,6 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
 
   dismissSuccess() {
     this.createdShareUrl.set('');
-    this.deploymentStatus.set(null);
-    if (this.deploymentCheckInterval) {
-      clearInterval(this.deploymentCheckInterval);
-      this.deploymentCheckInterval = null;
-    }
   }
 
   openGallery(url: string) {
@@ -1379,6 +2109,13 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
 
   isExpired(gallery: PersonalGallery): boolean {
     return !gallery.isActive || new Date(gallery.expiresAt) < new Date();
+  }
+
+  isExpiringSoon(gallery: PersonalGallery): boolean {
+    const expiresAt = new Date(gallery.expiresAt);
+    const now = new Date();
+    const daysUntilExpiry = (expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
+    return daysUntilExpiry > 0 && daysUntilExpiry <= 7;
   }
 
   navigateToMessageCenter() {
@@ -1454,12 +2191,311 @@ export class GalleryAdminComponent implements OnInit, OnDestroy {
   }
 
   getFileName(imagePath: string): string {
-    // Extract filename from path like 'gallery/ClientName/image001.webp'
-    const parts = imagePath.split('/');
-    return parts[parts.length - 1];
+    // Extract filename from path like 'tenants/.../images/20220706-222716-1768501272713-2-ulg287.webp?alt=media&token=...'
+    // Returns just the original filename without extension, e.g., '20220706_222716'
+
+    // First, decode URL encoding and remove query parameters
+    let filename = decodeURIComponent(imagePath.split('?')[0]);
+
+    // Extract just the filename from the path
+    const parts = filename.split('/');
+    filename = parts[parts.length - 1];
+
+    // Remove extension
+    filename = filename.replace(/\.[^.]+$/, '');
+
+    // Remove the upload suffix (timestamp-counter-randomId pattern: -1768501272713-2-ulg287)
+    // Pattern: original filename followed by -timestamp(13 digits)-counter-randomId
+    const suffixMatch = filename.match(/^(.+?)-\d{13}-\d+-[a-z0-9]+$/i);
+    if (suffixMatch) {
+      filename = suffixMatch[1];
+    }
+
+    // Replace dashes with underscores to match original filename format
+    filename = filename.replace(/-/g, '_');
+
+    return filename;
   }
 
   getImageUrl(imagePath: string): string {
     return this.imageService.getImageUrl(imagePath);
+  }
+
+  /** Get thumbnail URL for grid/preview displays */
+  getThumbUrl(imagePath: string): string {
+    const fullUrl = this.imageService.getImageUrl(imagePath);
+    return getThumbnailUrl(fullUrl);
+  }
+
+  /** Get theme display name from gallery */
+  getThemeName(gallery: PersonalGallery): string {
+    if (!gallery.theme?.presetId) {
+      return 'Default';
+    }
+    const preset = getGalleryPresetTheme(gallery.theme.presetId);
+    return preset?.name || 'Custom';
+  }
+
+  /** Toggle between card and table view */
+  toggleViewMode() {
+    this.viewMode.set(this.viewMode() === 'cards' ? 'table' : 'cards');
+  }
+
+  /** Toggle expanded row in table view */
+  toggleExpandedRow(galleryId: string, event: Event) {
+    // Don't expand if clicking on action buttons
+    const target = event.target as HTMLElement;
+    if (target.closest('.table-actions') || target.closest('.dropdown-menu')) {
+      return;
+    }
+    this.expandedRowId.set(this.expandedRowId() === galleryId ? null : galleryId);
+  }
+
+  // ============================================================================
+  // Delivery Modal Methods
+  // ============================================================================
+
+  openDeliveryModal(gallery: PersonalGallery) {
+    this.selectedGalleryForDelivery.set(gallery);
+    this.showDeliveryModal.set(true);
+    this.deliveryFilesToUpload.set([]);
+    this.deliveryExpirationDays = DEFAULT_DELIVERY_EXPIRATION_DAYS;
+    this.deliveryMessage = '';
+  }
+
+  closeDeliveryModal() {
+    this.showDeliveryModal.set(false);
+    this.selectedGalleryForDelivery.set(null);
+    this.deliveryFilesToUpload.set([]);
+    this.uploadingDelivery.set(false);
+    this.deliveryUploadProgress.set('');
+    this.openImagePickerIndex.set(null);
+    // Clean up file preview URLs
+    this.filePreviewUrls.forEach(url => URL.revokeObjectURL(url));
+    this.filePreviewUrls.clear();
+  }
+
+  onDragOver(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging.set(true);
+  }
+
+  onDragLeave(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging.set(false);
+  }
+
+  onDeliveryDrop(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging.set(false);
+
+    const files = event.dataTransfer?.files;
+    if (files) {
+      this.processDeliveryFiles(Array.from(files));
+    }
+  }
+
+  onDeliveryFilesSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    if (input.files) {
+      this.processDeliveryFiles(Array.from(input.files));
+      input.value = ''; // Reset input
+    }
+  }
+
+  private processDeliveryFiles(files: File[]) {
+    const validFiles: { file: File; matchedTo: string }[] = [];
+    const errors: string[] = [];
+
+    for (const file of files) {
+      const validation = this.deliveryService.validateDeliveryFile(file);
+      if (validation.valid) {
+        validFiles.push({ file, matchedTo: '' });
+      } else {
+        errors.push(`${file.name}: ${validation.error}`);
+      }
+    }
+
+    if (errors.length > 0) {
+      this.showToastMessage(errors.join(', '));
+    }
+
+    if (validFiles.length > 0) {
+      this.deliveryFilesToUpload.set([...this.deliveryFilesToUpload(), ...validFiles]);
+    }
+  }
+
+  removeDeliveryFile(index: number) {
+    const files = [...this.deliveryFilesToUpload()];
+    files.splice(index, 1);
+    this.deliveryFilesToUpload.set(files);
+  }
+
+  hasDeliveryFile(imagePath: string): boolean {
+    const gallery = this.selectedGalleryForDelivery();
+    if (!gallery?.clientSelections?.delivery?.files) {
+      return false;
+    }
+    return gallery.clientSelections.delivery.files.some(f => f.originalImageUrl === imagePath);
+  }
+
+  getUnmatchedCartItems(): string[] {
+    const gallery = this.selectedGalleryForDelivery();
+    if (!gallery?.clientSelections?.cart) {
+      return [];
+    }
+
+    const deliveredUrls = new Set(
+      gallery.clientSelections.delivery?.files?.map(f => f.originalImageUrl) || []
+    );
+    const pendingMatches = new Set(
+      this.deliveryFilesToUpload().map(f => f.matchedTo).filter(m => m)
+    );
+
+    return gallery.clientSelections.cart.filter(
+      url => !deliveredUrls.has(url) && !pendingMatches.has(url)
+    );
+  }
+
+  getAvailableCartItemsForFile(currentMatchedTo: string): string[] {
+    const unmatched = this.getUnmatchedCartItems();
+    if (currentMatchedTo && !unmatched.includes(currentMatchedTo)) {
+      return [currentMatchedTo, ...unmatched];
+    }
+    return unmatched;
+  }
+
+  toggleImagePicker(index: number, event: Event) {
+    event.stopPropagation();
+    this.openImagePickerIndex.set(
+      this.openImagePickerIndex() === index ? null : index
+    );
+  }
+
+  closeImagePicker() {
+    this.openImagePickerIndex.set(null);
+  }
+
+  selectMatchImage(fileIndex: number, imagePath: string) {
+    const files = [...this.deliveryFilesToUpload()];
+    files[fileIndex] = { ...files[fileIndex], matchedTo: imagePath };
+    this.deliveryFilesToUpload.set(files);
+    this.closeImagePicker();
+  }
+
+  allFilesMatched(): boolean {
+    return this.deliveryFilesToUpload().every(f => f.matchedTo);
+  }
+
+  formatFileSize(bytes: number): string {
+    return this.deliveryService.formatFileSize(bytes);
+  }
+
+  private filePreviewUrls = new Map<string, string>();
+
+  getFilePreviewUrl(file: File): string {
+    const key = file.name + file.size;
+    if (!this.filePreviewUrls.has(key)) {
+      this.filePreviewUrls.set(key, URL.createObjectURL(file));
+    }
+    return this.filePreviewUrls.get(key)!;
+  }
+
+  async uploadDeliveryFiles() {
+    const gallery = this.selectedGalleryForDelivery();
+    if (!gallery) return;
+
+    const filesToUpload = this.deliveryFilesToUpload().filter(f => f.matchedTo);
+    if (filesToUpload.length === 0) {
+      this.showToastMessage('Please match all files to cart items before uploading.');
+      return;
+    }
+
+    this.uploadingDelivery.set(true);
+    this.deliveryUploadProgress.set('Preparing upload...');
+
+    try {
+      const uploadedFiles = await firstValueFrom(
+        this.deliveryService.uploadDeliveryFiles(
+          gallery.id,
+          filesToUpload.map(f => ({ file: f.file, originalImageUrl: f.matchedTo })),
+          (current, total) => {
+            this.deliveryUploadProgress.set(`Uploading ${current} of ${total}...`);
+          }
+        )
+      );
+
+      // Add files to gallery delivery
+      const totalCartItems = gallery.clientSelections?.cart?.length || 0;
+      await firstValueFrom(
+        this.deliveryService.addDeliveryFiles(gallery.id, uploadedFiles, totalCartItems)
+      );
+
+      // Calculate total delivered files (existing + newly uploaded)
+      const existingDeliveredCount = gallery.clientSelections?.delivery?.files?.length || 0;
+      const totalDeliveredCount = existingDeliveredCount + uploadedFiles.length;
+
+      // Check if all cart items now have deliveries
+      const allItemsDelivered = totalDeliveredCount >= totalCartItems;
+
+      if (allItemsDelivered) {
+        // Auto-finalize delivery
+        this.deliveryUploadProgress.set('Finalizing delivery...');
+        await firstValueFrom(
+          this.deliveryService.finalizeDelivery(
+            gallery.id,
+            this.deliveryExpirationDays,
+            this.deliveryMessage || undefined
+          )
+        );
+        this.showToastMessage(`All ${uploadedFiles.length} files uploaded! Delivery is ready for client.`);
+        this.loadGalleries();
+        this.closeDeliveryModal();
+      } else {
+        this.showToastMessage(`Uploaded ${uploadedFiles.length} files. ${totalCartItems - totalDeliveredCount} remaining.`);
+        this.deliveryFilesToUpload.set([]);
+        this.loadGalleries();
+        this.closeDeliveryModal();
+      }
+
+    } catch (error: any) {
+      console.error('Error uploading delivery files:', error);
+      this.showToastMessage('Upload failed: ' + (error.message || 'Unknown error'));
+    } finally {
+      this.uploadingDelivery.set(false);
+      this.deliveryUploadProgress.set('');
+    }
+  }
+
+  async finalizeDelivery() {
+    const gallery = this.selectedGalleryForDelivery();
+    if (!gallery) return;
+
+    this.uploadingDelivery.set(true);
+    this.deliveryUploadProgress.set('Finalizing delivery...');
+
+    try {
+      await firstValueFrom(
+        this.deliveryService.finalizeDelivery(
+          gallery.id,
+          this.deliveryExpirationDays,
+          this.deliveryMessage || undefined
+        )
+      );
+
+      this.showToastMessage('Delivery finalized! Client can now download their photos.');
+      this.loadGalleries();
+      this.closeDeliveryModal();
+
+    } catch (error: any) {
+      console.error('Error finalizing delivery:', error);
+      this.showToastMessage('Failed to finalize delivery: ' + (error.message || 'Unknown error'));
+    } finally {
+      this.uploadingDelivery.set(false);
+      this.deliveryUploadProgress.set('');
+    }
   }
 }

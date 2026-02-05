@@ -117,7 +117,7 @@ async function createPlatformTheme(tenantId) {
       }
     },
     seo: {
-      title: 'PhotoDeck - Multi-Tenant Photography Platform',
+      title: 'PhotoDeck - Photography Platform',
       description: 'Create stunning photography portfolios with PhotoDeck',
       keywords: ['photography platform', 'portfolio', 'photographer websites', 'saas']
     },

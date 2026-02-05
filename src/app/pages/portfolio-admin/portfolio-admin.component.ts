@@ -1,33 +1,32 @@
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { PortfolioAdminService } from '../../services/portfolio-admin.service';
 import { ImageService } from '../../services/image.service';
 import { FirebaseStorageService, StorageUploadResult } from '../../services/firebase-storage.service';
 import { AuthService } from '../../services/auth.service';
 import { AnalyticsService } from '../../services/analytics.service';
 import { ContactMessageService } from '../../services/contact-message.service';
+import { GalleryCategoryService } from '../../services/gallery-category.service';
 import { AdminSubnavComponent } from '../../components/admin-subnav.component';
+import { getThumbnailUrl } from '../../utils/thumbnail.utils';
 import {
   PortfolioImage,
   PortfolioCategory,
   PortfolioStats,
   CreatePortfolioImageRequest,
-  PortfolioImageQueryOptions
+  PortfolioImageQueryOptions,
+  GalleryCategory
 } from '../../models/gallery.model';
 import { environment } from '../../../environments/environment';
-
-interface CategoryDisplay {
-  value: PortfolioCategory;
-  label: string;
-  folder: string;
-}
 
 @Component({
   selector: 'app-portfolio-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, AdminSubnavComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AdminSubnavComponent],
   template: `
     <app-admin-subnav></app-admin-subnav>
     <div class="admin-container">
@@ -60,6 +59,16 @@ interface CategoryDisplay {
         </section>
       }
 
+      <!-- Category Info Banner -->
+      <section class="info-banner">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="16" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+        <span>Portfolio categories can be managed in <a routerLink="/tenant-settings">Settings</a>.</span>
+      </section>
+
       <!-- Upload Section -->
       <section class="upload-section">
         <div class="section-header">
@@ -87,8 +96,8 @@ interface CategoryDisplay {
                 class="form-select"
                 required>
                 <option value="">Select a category</option>
-                @for (cat of categories; track cat.value) {
-                  <option [value]="cat.value">{{ cat.label }}</option>
+                @for (cat of categories(); track cat.id) {
+                  <option [value]="cat.id">{{ cat.name }}</option>
                 }
               </select>
             </div>
@@ -205,8 +214,8 @@ interface CategoryDisplay {
               (ngModelChange)="loadImages()"
               class="form-select">
               <option value="">All Categories</option>
-              @for (cat of categories; track cat.value) {
-                <option [value]="cat.value">{{ cat.label }} ({{ getCategoryCount(cat.value) }})</option>
+              @for (cat of categories(); track cat.id) {
+                <option [value]="cat.id">{{ cat.name }} ({{ getCategoryCount(cat.id) }})</option>
               }
             </select>
           </div>
@@ -290,10 +299,11 @@ interface CategoryDisplay {
                     <label [for]="'checkbox-' + image.id" class="checkbox-label"></label>
                   </div>
                   <img
-                    [src]="image.url"
+                    [src]="image.thumbnailUrl || getThumbUrl(image.url)"
                     [alt]="image.filename"
                     loading="lazy"
-                    decoding="async">
+                    decoding="async"
+                    (error)="onImageError($event, image.url)">
                   <div class="image-overlay">
                     <div class="image-actions">
                       <button
@@ -371,8 +381,8 @@ interface CategoryDisplay {
               <img [src]="imageToDelete()!.url" [alt]="imageToDelete()!.filename">
             </div>
             <p class="warning">
-              <strong>Warning:</strong> This will only remove the image metadata from the database.
-              The image file will remain in the hosting repository.
+              <strong>Warning:</strong> This will permanently delete the image from both the database and storage.
+              This action cannot be undone.
             </p>
             <div class="modal-actions">
               <button class="btn-danger" (click)="deleteImage()" [disabled]="deleting()">
@@ -405,9 +415,9 @@ interface CategoryDisplay {
                 id="targetCategory"
                 [(ngModel)]="targetCategory"
                 class="form-select">
-                @for (cat of categories; track cat.value) {
-                  <option [value]="cat.value" [disabled]="cat.value === imageToMove()!.category">
-                    {{ cat.label }}@if (cat.value === imageToMove()!.category) { (Current) }
+                @for (cat of categories(); track cat.id) {
+                  <option [value]="cat.id" [disabled]="cat.id === imageToMove()!.category">
+                    {{ cat.name }}@if (cat.id === imageToMove()!.category) { (Current) }
                   </option>
                 }
               </select>
@@ -441,6 +451,7 @@ export class PortfolioAdminComponent implements OnInit {
   private router = inject(Router);
   private analyticsService = inject(AnalyticsService);
   private contactMessageService = inject(ContactMessageService);
+  private categoryService = inject(GalleryCategoryService);
 
   // Statistics
   stats = signal<PortfolioStats | null>(null);
@@ -487,22 +498,23 @@ export class PortfolioAdminComponent implements OnInit {
   targetCategory = '';
   moving = signal(false);
 
-  categories: CategoryDisplay[] = [
-    { value: 'Events', label: 'Events', folder: 'Events' },
-    { value: 'FamilyPortraits', label: 'Family Portraits', folder: 'FamilyPortraits' },
-    { value: 'Headshots', label: 'Headshots', folder: 'Headshots' },
-    { value: 'HolidayMiniSessions', label: 'Holiday Mini Sessions', folder: 'HolidayMiniSessions' },
-    { value: 'Newborns', label: 'Newborns', folder: 'Newborns' },
-    { value: 'Seniors', label: 'Seniors', folder: 'Seniors' },
-    { value: 'Sports', label: 'Sports', folder: 'Sports' },
-    { value: 'BabiesChildren', label: 'Babies & Children', folder: 'BabiesChildren' }
-  ];
+  // Dynamic categories loaded from service
+  categories = signal<GalleryCategory[]>([]);
 
   ngOnInit(): void {
     this.analyticsService.trackPageView('Portfolio Admin');
+    this.loadCategories();
     this.loadStats();
     this.loadImages();
     this.loadUnreadMessageCount();
+  }
+
+  /**
+   * Load portfolio categories from category service
+   */
+  async loadCategories(): Promise<void> {
+    await this.categoryService.loadCategories();
+    this.categories.set(this.categoryService.activeCategories());
   }
 
   loadStats(): void {
@@ -729,7 +741,7 @@ export class PortfolioAdminComponent implements OnInit {
     this.uploadError.set('');
     this.uploadSuccess.set(false);
 
-    const category = this.categories.find(c => c.value === this.selectedCategory);
+    const category = this.categories().find(c => c.id === this.selectedCategory);
     if (!category) {
       this.uploadError.set('Invalid category selected');
       this.uploading.set(false);
@@ -747,14 +759,15 @@ export class PortfolioAdminComponent implements OnInit {
     this.uploadProgress.set(`Uploading ${this.selectedFiles().length} images to Firebase Storage...`);
 
     // Upload to Firebase Storage with tenant isolation
+    // Category ID is used as the folder name
     this.firebaseStorageService.uploadPortfolioImages(
       this.selectedFiles(),
       tenantId,
-      category.folder
+      category.id
     ).subscribe({
       next: (results: StorageUploadResult[]) => {
         this.uploadProgress.set('Creating database records...');
-        this.createFirestoreRecords(results, category.value);
+        this.createFirestoreRecords(results, category.id);
       },
       error: (error: any) => {
         console.error('Upload error:', error);
@@ -771,6 +784,7 @@ export class PortfolioAdminComponent implements OnInit {
       filename: result.filename,
       path: result.path,
       url: result.url,
+      thumbnailUrl: result.thumbnailUrl,
       isVisible: this.uploadAsVisible,
       order: index
     }));
@@ -808,54 +822,15 @@ export class PortfolioAdminComponent implements OnInit {
     });
   }
 
-  private checkDeploymentStatus(imageUrl: string, onDeployed?: () => void): void {
-    this.deploymentStatus.set('Checking deployment...');
+  private checkDeploymentStatus(_imageUrl: string, onDeployed?: () => void): void {
+    // Images are uploaded directly to Firebase Storage, so they're immediately available
+    this.deploymentStatus.set('Images are now live!');
 
-    const maxAttempts = 60; // 5 minutes
-    const intervalMs = 5000; // 5 seconds
-    let attempts = 0;
+    if (onDeployed) {
+      onDeployed();
+    }
 
-    const checkInterval = setInterval(() => {
-      attempts++;
-
-      fetch(imageUrl, { method: 'HEAD', cache: 'no-cache' })
-        .then(response => {
-          if (response.ok) {
-            this.deploymentStatus.set('Images are now live!');
-            clearInterval(checkInterval);
-
-            // Call the callback when deployment is confirmed
-            if (onDeployed) {
-              onDeployed();
-            }
-
-            setTimeout(() => this.deploymentStatus.set(''), 3000);
-          } else if (attempts >= maxAttempts) {
-            this.deploymentStatus.set('Deployment taking longer than expected. Images will be available soon.');
-            clearInterval(checkInterval);
-
-            // Still call callback even if we timed out
-            if (onDeployed) {
-              onDeployed();
-            }
-
-            setTimeout(() => this.deploymentStatus.set(''), 5000);
-          }
-        })
-        .catch(() => {
-          if (attempts >= maxAttempts) {
-            this.deploymentStatus.set('Unable to verify deployment. Please check back later.');
-            clearInterval(checkInterval);
-
-            // Still call callback even if verification failed
-            if (onDeployed) {
-              onDeployed();
-            }
-
-            setTimeout(() => this.deploymentStatus.set(''), 5000);
-          }
-        });
-    }, intervalMs);
+    setTimeout(() => this.deploymentStatus.set(''), 3000);
   }
 
   cancelUpload(): void {
@@ -915,7 +890,10 @@ export class PortfolioAdminComponent implements OnInit {
 
     this.deleting.set(true);
 
-    this.portfolioService.deleteImage(image.id).subscribe({
+    // Delete from storage first, then from Firestore
+    this.firebaseStorageService.deleteImage(image.path).pipe(
+      switchMap(() => this.portfolioService.deleteImage(image.id))
+    ).subscribe({
       next: () => {
         this.analyticsService.trackCustomEvent('portfolio_image_deleted', {
           imageId: image.id,
@@ -965,7 +943,7 @@ export class PortfolioAdminComponent implements OnInit {
 
     const confirmed = confirm(
       `Are you sure you want to delete ${count} selected image${count > 1 ? 's' : ''}?\n\n` +
-      'This will remove the image metadata from the database. The files will remain in the hosting repository.'
+      'This will permanently delete the images from both the database and storage. This action cannot be undone.'
     );
 
     if (confirmed) {
@@ -977,9 +955,18 @@ export class PortfolioAdminComponent implements OnInit {
     const imageIds = Array.from(this.selectedImageIds());
     if (imageIds.length === 0) return;
 
+    // Get the storage paths for selected images
+    const selectedImages = this.portfolioImages().filter(img => imageIds.includes(img.id));
+    const storagePaths = selectedImages.map(img => img.path);
+
     this.bulkDeleting.set(true);
 
-    this.portfolioService.deleteImagesBatch(imageIds).subscribe({
+    // Delete from storage first, then from Firestore
+    const storageDeletes = storagePaths.map(path => this.firebaseStorageService.deleteImage(path));
+
+    forkJoin(storageDeletes).pipe(
+      switchMap(() => this.portfolioService.deleteImagesBatch(imageIds))
+    ).subscribe({
       next: () => {
         this.analyticsService.trackCustomEvent('portfolio_images_bulk_deleted', {
           count: imageIds.length
@@ -1002,7 +989,7 @@ export class PortfolioAdminComponent implements OnInit {
   }
 
   getCategoryLabel(category: PortfolioCategory): string {
-    return this.categories.find(c => c.value === category)?.label || category;
+    return this.categories().find(c => c.id === category)?.name || category;
   }
 
   getCategoryCount(category: PortfolioCategory): number {
@@ -1082,5 +1069,18 @@ export class PortfolioAdminComponent implements OnInit {
   logout(): void {
     this.authService.signOut();
     this.router.navigate(['/login']);
+  }
+
+  /** Get thumbnail URL for grid display */
+  getThumbUrl(url: string): string {
+    return getThumbnailUrl(url);
+  }
+
+  /** Fallback to original if thumbnail doesn't exist */
+  onImageError(event: Event, originalUrl: string) {
+    const img = event.target as HTMLImageElement;
+    if (img.src !== originalUrl) {
+      img.src = originalUrl;
+    }
   }
 }

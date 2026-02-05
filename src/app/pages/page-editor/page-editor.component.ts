@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, signal, computed, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, computed, inject, ChangeDetectionStrategy, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -37,7 +37,7 @@ import { ButtonBlockSettingsComponent } from '../../components/editor/button-blo
 import { SpacingControlComponent } from '../../components/editor/spacing-control.component';
 import { RowStylingControlComponent } from '../../components/editor/row-styling-control.component';
 import { BlockRendererComponent } from '../../components/blocks/block-renderer.component';
-import { ColorPickerAlphaComponent } from '../../components/editor/color-picker-alpha.component';
+import { TemplateSelectorComponent } from '../../components/editor/template-selector.component';
 
 /**
  * Page Editor Component
@@ -64,7 +64,7 @@ import { ColorPickerAlphaComponent } from '../../components/editor/color-picker-
     SpacingControlComponent,
     RowStylingControlComponent,
     BlockRendererComponent,
-    ColorPickerAlphaComponent
+    TemplateSelectorComponent
   ],
   templateUrl: './page-editor.component.html',
   styleUrls: ['./page-editor.component.scss'],
@@ -82,6 +82,8 @@ export class PageEditorComponent implements OnInit, OnDestroy {
   selectedRow = signal<number | null>(null);
   layoutMode = signal<'linear' | 'grid'>('linear');
   previewMode = signal(false);
+  splitViewMode = signal(false); // Live preview alongside editor
+  settingsPanelOpen = signal(true); // Settings panel visibility in split view
   previewDevice = signal<'desktop' | 'tablet' | 'mobile'>('desktop');
   loading = signal(true);
   saving = signal(false);
@@ -96,12 +98,33 @@ export class PageEditorComponent implements OnInit, OnDestroy {
   gridConstraintError = signal<string | null>(null);
 
   // UI section toggles
-  showThemeSection = signal(false);
   showCustomCSSSection = signal(false);
+
+  // Template selector
+  showTemplateSelector = signal(false);
+
+  // Track when hovering over multi-block rows to expand panel
+  isHoveringMultiBlockRow = signal(false);
+
+  // Track when asset selector is open (to expand panel in split view)
+  assetSelectorOpen = signal(false);
 
   // Auto-save
   private saveSubject = new Subject<void>();
   private autoSaveSubscription?: Subscription;
+
+  constructor() {
+    // Effect to apply theme CSS variables to document root for global inheritance
+    effect(() => {
+      const styles = this.themeStyles();
+      const root = document.documentElement;
+
+      // Apply all theme CSS variables to :root so they're available globally
+      Object.entries(styles).forEach(([property, value]) => {
+        root.style.setProperty(property, value as string);
+      });
+    });
+  }
 
   // Computed values
   selectedBlock = computed(() => {
@@ -238,28 +261,41 @@ export class PageEditorComponent implements OnInit, OnDestroy {
   });
 
   // Generate inline style object for theme variables
+  // Always set default values so CSS variables are always defined
   themeStyles = computed(() => {
-    const theme = this.pageLayout()?.theme;
-    if (!theme) return {};
+    const theme = this.pageLayout()?.theme || {};
 
-    const styles: any = {};
+    // Default theme values - these ensure CSS variables always exist
+    const defaults = {
+      '--primary-color': '#c084fc',
+      '--secondary-color': '#a855f7',
+      '--accent-color': '#8b5cf6',
+      '--page-bg-color': '#0f0a19',
+      '--page-text-color': '#b8a9d1',
+      '--page-heading-color': '#e6d7ff',
+      '--page-font-family': 'system-ui, -apple-system, sans-serif',
+      '--page-heading-font-family': 'inherit',
+      '--page-font-size': '16px',
+      '--section-spacing': '5rem',
+      '--page-border-radius': '8px'
+    };
 
-    if (theme.backgroundColor) styles['--page-bg-color'] = theme.backgroundColor;
-    if (theme.textColor) styles['--page-text-color'] = theme.textColor;
+    const spacingMap: Record<string, string> = { 'compact': '3rem', 'normal': '5rem', 'spacious': '8rem' };
+    const radiusMap: Record<string, string> = { 'none': '0', 'small': '4px', 'medium': '8px', 'large': '16px' };
+
+    // Override defaults with theme values if they exist
+    const styles: Record<string, string> = { ...defaults };
+
     if (theme.primaryColor) styles['--primary-color'] = theme.primaryColor;
     if (theme.secondaryColor) styles['--secondary-color'] = theme.secondaryColor;
     if (theme.accentColor) styles['--accent-color'] = theme.accentColor;
+    if (theme.backgroundColor) styles['--page-bg-color'] = theme.backgroundColor;
+    if (theme.textColor) styles['--page-text-color'] = theme.textColor;
     if (theme.headingColor) styles['--page-heading-color'] = theme.headingColor;
     if (theme.fontFamily && theme.fontFamily !== 'system') styles['--page-font-family'] = theme.fontFamily;
     if (theme.headingFontFamily) styles['--page-heading-font-family'] = theme.headingFontFamily;
     if (theme.fontSize) styles['--page-font-size'] = theme.fontSize;
-
-    // Spacing
-    const spacingMap = { 'compact': '3rem', 'normal': '5rem', 'spacious': '8rem' };
     if (theme.sectionSpacing) styles['--section-spacing'] = spacingMap[theme.sectionSpacing];
-
-    // Border radius
-    const radiusMap = { 'none': '0', 'small': '4px', 'medium': '8px', 'large': '16px' };
     if (theme.borderRadius) styles['--page-border-radius'] = radiusMap[theme.borderRadius];
 
     return styles;
@@ -523,6 +559,50 @@ export class PageEditorComponent implements OnInit, OnDestroy {
   selectBlock(blockId: string) {
     this.selectedBlockId.set(blockId);
     this.selectedRow.set(null); // Deselect row when block is selected
+    // Collapse expanded panel when selecting a block
+    this.isHoveringMultiBlockRow.set(false);
+    // Auto-open settings panel in split view when a block is selected
+    if (this.splitViewMode()) {
+      this.settingsPanelOpen.set(true);
+    }
+  }
+
+  /**
+   * Toggle settings panel visibility (for split view mode)
+   */
+  toggleSettingsPanel() {
+    this.settingsPanelOpen.set(!this.settingsPanelOpen());
+  }
+
+  /**
+   * Close settings panel
+   */
+  closeSettingsPanel() {
+    this.settingsPanelOpen.set(false);
+  }
+
+  /**
+   * Expand panel on hover over multi-block rows
+   */
+  onMultiBlockRowEnter(blocksCount: number) {
+    if (blocksCount > 1) {
+      this.isHoveringMultiBlockRow.set(true);
+    }
+  }
+
+  /**
+   * Collapse panel when mouse leaves multi-block row
+   */
+  onMultiBlockRowLeave() {
+    this.isHoveringMultiBlockRow.set(false);
+  }
+
+  /**
+   * Handle asset selector visibility change from block settings components
+   * Expands the settings panel in split view when asset selector opens
+   */
+  onAssetSelectorVisibilityChange(isOpen: boolean) {
+    this.assetSelectorOpen.set(isOpen);
   }
 
   /**
@@ -531,6 +611,10 @@ export class PageEditorComponent implements OnInit, OnDestroy {
   selectRow(rowNumber: number) {
     this.selectedRow.set(rowNumber);
     this.selectedBlockId.set(null); // Deselect block when row is selected
+    // Auto-open settings panel in split view when a row is selected
+    if (this.splitViewMode()) {
+      this.settingsPanelOpen.set(true);
+    }
   }
 
   /**
@@ -709,14 +793,20 @@ export class PageEditorComponent implements OnInit, OnDestroy {
       // Then publish the page (service will copy draftBlocks to blocks)
       await firstValueFrom(this.pageLayoutService.publishPage(layout.id));
 
-      // Update the page layout status
-      this.pageLayout.update(p => p ? {
-        ...p,
-        status: 'published',
-        blocks: this.blocks(), // Published blocks are now the current blocks
-        draftBlocks: [], // Clear draft blocks
-        hasDraftChanges: false
-      } : p);
+      // Update the page layout status and increment version
+      this.pageLayout.update(p => {
+        if (!p) return p;
+        const newVersion = (p.version || 1) + 1;
+        return {
+          ...p,
+          status: 'published',
+          version: newVersion,
+          publishedVersion: newVersion,
+          blocks: this.blocks(), // Published blocks are now the current blocks
+          draftBlocks: [], // Clear draft blocks
+          hasDraftChanges: false
+        };
+      });
 
       this.hasUnsavedChanges.set(false);
       this.lastSavedAt.set(new Date());
@@ -757,12 +847,52 @@ export class PageEditorComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Open template selector
+   */
+  openTemplateSelector(): void {
+    this.showTemplateSelector.set(true);
+  }
+
+  /**
+   * Close template selector
+   */
+  closeTemplateSelector(): void {
+    this.showTemplateSelector.set(false);
+  }
+
+  /**
+   * Apply selected template blocks
+   */
+  applyTemplate(templateBlocks: ContentBlock[]): void {
+    // Replace existing blocks with template blocks
+    this.blocks.set(templateBlocks);
+
+    // Close the template selector
+    this.showTemplateSelector.set(false);
+
+    // Trigger auto-save
+    this.triggerAutoSave();
+
+    // Select the first block if there are any
+    if (templateBlocks.length > 0) {
+      this.selectedBlockId.set(templateBlocks[0].id);
+    }
+  }
+
+  /**
    * Cleanup when component is destroyed
    */
   ngOnDestroy() {
     if (this.autoSaveSubscription) {
       this.autoSaveSubscription.unsubscribe();
     }
+
+    // Clean up theme CSS variables from document root
+    const root = document.documentElement;
+    const styles = this.themeStyles();
+    Object.keys(styles).forEach(property => {
+      root.style.removeProperty(property);
+    });
   }
 
   /**
@@ -822,61 +952,10 @@ export class PageEditorComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Toggle theme settings section
-   */
-  toggleThemeSection() {
-    this.showThemeSection.update(v => !v);
-  }
-
-  /**
    * Toggle custom CSS section
    */
   toggleCustomCSSSection() {
     this.showCustomCSSSection.update(v => !v);
-  }
-
-  /**
-   * Update theme color
-   */
-  updateThemeColor(colorKey: string, value: string) {
-    const layout = this.pageLayout();
-    if (!layout) return;
-
-    console.log(`Updating theme ${colorKey} to:`, value);
-
-    this.pageLayout.update(p => {
-      if (!p) return p;
-      const updated = {
-        ...p,
-        theme: {
-          ...(p.theme || {}),
-          [colorKey]: value
-        }
-      };
-      console.log('Updated pageLayout theme:', updated.theme);
-      return updated;
-    });
-    this.triggerAutoSave();
-  }
-
-  /**
-   * Update theme setting
-   */
-  updateThemeSetting(key: string, value: string) {
-    const layout = this.pageLayout();
-    if (!layout) return;
-
-    this.pageLayout.update(p => {
-      if (!p) return p;
-      return {
-        ...p,
-        theme: {
-          ...(p.theme || {}),
-          [key]: value
-        }
-      };
-    });
-    this.triggerAutoSave();
   }
 
   /**
@@ -1089,6 +1168,25 @@ export class PageEditorComponent implements OnInit, OnDestroy {
       this.selectedBlockId.set(null);
       // Reset to desktop view when entering preview
       this.previewDevice.set('desktop');
+      // Exit split view when entering full preview
+      this.splitViewMode.set(false);
+    }
+  }
+
+  /**
+   * Toggle split view mode (live preview alongside editor)
+   */
+  toggleSplitView() {
+    this.splitViewMode.set(!this.splitViewMode());
+
+    // Exit preview mode when entering split view
+    if (this.splitViewMode() && this.previewMode()) {
+      this.previewMode.set(false);
+    }
+
+    // Close settings panel by default in split view unless a block is selected
+    if (this.splitViewMode() && !this.selectedBlockId()) {
+      this.settingsPanelOpen.set(false);
     }
   }
 
@@ -1430,6 +1528,59 @@ export class PageEditorComponent implements OnInit, OnDestroy {
       return 'saved'; // Has unpublished draft changes
     }
     return layout.status === 'published' ? 'published' : 'saved';
+  }
+
+  /**
+   * Revert draft changes to the published version
+   * Only available for published pages with draft changes
+   */
+  async revertToPublished() {
+    const layout = this.pageLayout();
+    if (!layout || layout.status !== 'published') {
+      return;
+    }
+
+    // Confirm with user
+    if (!confirm('Are you sure you want to discard all draft changes and revert to the published version? This cannot be undone.')) {
+      return;
+    }
+
+    this.saving.set(true);
+
+    try {
+      // Call service to revert and get published blocks
+      const publishedBlocks = await firstValueFrom(this.pageLayoutService.revertToPublished(layout.id));
+
+      // Update local state
+      this.blocks.set([...publishedBlocks].sort((a, b) => a.order - b.order));
+      this.pageLayout.update(p => p ? {
+        ...p,
+        draftBlocks: [],
+        hasDraftChanges: false
+      } : p);
+
+      this.hasUnsavedChanges.set(false);
+      this.saveStatus.set('published');
+      this.lastSavedAt.set(new Date());
+
+      // Cancel any pending auto-save
+      this.cancelPendingAutoSave();
+
+      console.log('Reverted to published version');
+    } catch (err) {
+      console.error('Error reverting to published:', err);
+      this.error.set('Failed to revert to published version');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /**
+   * Check if revert to published is available
+   */
+  canRevertToPublished(): boolean {
+    const layout = this.pageLayout();
+    return layout?.status === 'published' && (layout.hasDraftChanges === true || this.hasUnsavedChanges());
   }
 
   /**

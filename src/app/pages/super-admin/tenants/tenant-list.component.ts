@@ -4,43 +4,35 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SuperAdminTenantService } from '../../../services/super-admin-tenant.service';
 import { DomainManagementService } from '../../../services/domain-management.service';
+import { TicketService } from '../../../services/ticket.service';
 import { Tenant } from '../../../models/tenant.model';
+import { RevenueAnalyticsComponent } from './revenue-analytics.component';
 
 @Component({
   selector: 'app-tenant-list',
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, RevenueAnalyticsComponent],
   template: `
     <div class="super-admin-container">
       <div class="admin-header">
-        <h1>Tenant Management</h1>
-        <p class="admin-subtitle">Manage photographer accounts and subscriptions</p>
+        <div class="header-top">
+          <div class="header-title">
+            <h1>Tenant Management</h1>
+            <p class="admin-subtitle">Manage photographer accounts and subscriptions</p>
+          </div>
+          <a routerLink="/super-admin/tickets" class="tickets-link">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            Support Tickets
+            @if (unresolvedTicketCount() > 0) {
+              <span class="ticket-count-badge">{{ unresolvedTicketCount() }}</span>
+            }
+          </a>
+        </div>
       </div>
 
       <!-- Actions Bar -->
       <div class="actions-bar">
-        <div class="search-box">
-          <input
-            type="text"
-            [(ngModel)]="searchTerm"
-            (input)="onSearchChange()"
-            placeholder="Search tenants by name, slug, or domain..."
-            class="search-input" />
-          <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <path d="m21 21-4.35-4.35"></path>
-          </svg>
-        </div>
-
-        <div class="filter-group">
-          <select [(ngModel)]="statusFilter" (change)="onFilterChange()" class="filter-select">
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="trial">Trial</option>
-            <option value="inactive">Inactive</option>
-            <option value="suspended">Suspended</option>
-          </select>
-        </div>
-
         <a routerLink="/super-admin/tenants/create" class="btn-primary">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -49,6 +41,9 @@ import { Tenant } from '../../../models/tenant.model';
           New Tenant
         </a>
       </div>
+
+      <!-- Revenue Analytics -->
+      <app-revenue-analytics></app-revenue-analytics>
 
       <!-- Stats Cards -->
       <div class="stats-grid">
@@ -109,8 +104,6 @@ import { Tenant } from '../../../models/tenant.model';
                   <th>Owner</th>
                   <th>Status</th>
                   <th>Tier</th>
-                  <th>Admins</th>
-                  <th>Created</th>
                   <th class="actions-col">Actions</th>
                 </tr>
               </thead>
@@ -159,12 +152,6 @@ import { Tenant } from '../../../models/tenant.model';
                         {{ tenant.subscriptionTier }}
                       </span>
                     </td>
-                    <td>
-                      <span class="admin-count">{{ tenant.adminEmails.length }}</span>
-                    </td>
-                    <td>
-                      <span class="date">{{ formatDate(tenant.createdAt) }}</span>
-                    </td>
                     <td class="actions-cell">
                       <div class="action-buttons">
                         <a [href]="getTenantUrl(tenant)" target="_blank" class="btn-icon" title="View Site">
@@ -174,6 +161,12 @@ import { Tenant } from '../../../models/tenant.model';
                             <line x1="10" y1="14" x2="21" y2="3"></line>
                           </svg>
                         </a>
+                        <button (click)="showUsagePanel(tenant)" class="btn-icon btn-icon-usage" title="View Usage">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 21H4.6c-.6 0-1-.4-1-1V3"></path>
+                            <path d="m5 19 6-6 4 4 6-8"></path>
+                          </svg>
+                        </button>
                         @if (tenant.customDomainConfig) {
                           <button (click)="showDnsInfo(tenant)" class="btn-icon btn-icon-dns" title="View DNS Info">
                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -372,6 +365,122 @@ import { Tenant } from '../../../models/tenant.model';
           </div>
         </div>
       }
+
+      <!-- Usage Flyout Panel -->
+      @if (showUsageFlyout()) {
+        <div class="flyout-overlay" (click)="closeUsagePanel()">
+          <div class="flyout-panel" (click)="$event.stopPropagation()">
+            <div class="flyout-header">
+              <div class="flyout-title">
+                <h2>Resource Usage</h2>
+                @if (usageTenant(); as tenant) {
+                  <span class="tenant-name">{{ tenant.businessName }}</span>
+                }
+              </div>
+              <button class="close-btn" (click)="closeUsagePanel()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+
+            @if (usageTenant(); as tenant) {
+              <div class="flyout-body">
+                <!-- Tier Info -->
+                <div class="tier-section">
+                  <span class="section-label">Current Plan</span>
+                  <span class="tier-badge large" [class]="'tier-' + tenant.subscriptionTier">
+                    {{ tenant.subscriptionTier }}
+                  </span>
+                </div>
+
+                <!-- Usage Metrics -->
+                <div class="usage-metrics">
+                  <!-- Storage -->
+                  <div class="usage-metric">
+                    <div class="metric-header">
+                      <span class="metric-label">Storage</span>
+                      <span class="metric-value">{{ formatTenantStorage(tenant) }}</span>
+                    </div>
+                    <div class="progress-bar">
+                      <div
+                        class="progress-fill"
+                        [class.warning]="getStoragePercentage(tenant) >= 75"
+                        [class.critical]="getStoragePercentage(tenant) >= 90"
+                        [style.width.%]="getStoragePercentage(tenant)">
+                      </div>
+                    </div>
+                    <span class="metric-percentage">{{ getStoragePercentage(tenant).toFixed(1) }}% used</span>
+                  </div>
+
+                  <!-- Galleries -->
+                  <div class="usage-metric">
+                    <div class="metric-header">
+                      <span class="metric-label">Galleries</span>
+                      <span class="metric-value">{{ getGalleriesUsage(tenant) }}</span>
+                    </div>
+                    <div class="progress-bar">
+                      <div
+                        class="progress-fill"
+                        [class.warning]="getGalleriesPercentage(tenant) >= 75"
+                        [class.critical]="getGalleriesPercentage(tenant) >= 90"
+                        [style.width.%]="getGalleriesPercentage(tenant)">
+                      </div>
+                    </div>
+                    <span class="metric-percentage">{{ getGalleriesPercentage(tenant).toFixed(1) }}% used</span>
+                  </div>
+
+                  <!-- Custom Pages -->
+                  <div class="usage-metric">
+                    <div class="metric-header">
+                      <span class="metric-label">Custom Pages</span>
+                      <span class="metric-value">{{ getPagesUsage(tenant) }}</span>
+                    </div>
+                    <div class="progress-bar">
+                      <div
+                        class="progress-fill"
+                        [class.warning]="getPagesPercentage(tenant) >= 75"
+                        [class.critical]="getPagesPercentage(tenant) >= 90"
+                        [style.width.%]="getPagesPercentage(tenant)">
+                      </div>
+                    </div>
+                    <span class="metric-percentage">{{ getPagesPercentage(tenant).toFixed(1) }}% used</span>
+                  </div>
+                </div>
+
+                <!-- Tenant Info -->
+                <div class="info-section">
+                  <div class="info-row">
+                    <span class="section-label">Created</span>
+                    <span class="info-value">{{ formatDate(tenant.createdAt) }}</span>
+                  </div>
+                  <div class="info-row">
+                    <span class="section-label">Admins</span>
+                    <span class="info-value">{{ tenant.adminEmails.length }}</span>
+                  </div>
+                </div>
+
+                <!-- Last Updated -->
+                @if (tenant.usage?.lastUpdatedAt || tenant.usage?.lastReconciledAt) {
+                  <div class="last-updated-section">
+                    <span class="section-label">Usage Updated</span>
+                    <span class="last-updated-value">
+                      {{ formatDate(tenant.usage?.lastUpdatedAt || tenant.usage?.lastReconciledAt) }}
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="flyout-footer">
+              <button class="btn-primary" (click)="closeUsagePanel()">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
   styles: [`
@@ -385,7 +494,15 @@ import { Tenant } from '../../../models/tenant.model';
       margin-bottom: 2rem;
     }
 
-    .admin-header h1 {
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .header-title h1 {
       font-size: 2rem;
       margin: 0 0 0.5rem 0;
       color: var(--text-light);
@@ -394,6 +511,46 @@ import { Tenant } from '../../../models/tenant.model';
     .admin-subtitle {
       color: var(--text-muted);
       margin: 0;
+    }
+
+    .tickets-link {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      background: rgba(96, 165, 250, 0.1);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      border-radius: 8px;
+      color: #60a5fa;
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+      transition: all 0.2s ease;
+
+      svg {
+        flex-shrink: 0;
+      }
+
+      &:hover {
+        background: rgba(96, 165, 250, 0.2);
+        border-color: #60a5fa;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(96, 165, 250, 0.2);
+      }
+    }
+
+    .ticket-count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      background: #ef4444;
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-radius: 10px;
     }
 
     .actions-bar {
@@ -673,19 +830,6 @@ import { Tenant } from '../../../models/tenant.model';
     .tier-basic { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }
     .tier-premium { background: rgba(192, 132, 252, 0.2); color: var(--primary-purple); }
     .tier-enterprise { background: rgba(251, 191, 36, 0.2); color: #fbbf24; }
-
-    .admin-count {
-      background: var(--dark-bg);
-      padding: 0.25rem 0.5rem;
-      border-radius: 4px;
-      font-weight: 600;
-      color: var(--text-light);
-    }
-
-    .date {
-      color: var(--text-muted);
-      font-size: 0.875rem;
-    }
 
     .actions-col {
       width: 120px;
@@ -1074,11 +1218,206 @@ import { Tenant } from '../../../models/tenant.model';
       font-size: 0.85rem;
       font-style: italic;
     }
+
+    /* Usage Button Style */
+    .btn-icon-usage {
+      color: #10b981;
+      border-color: rgba(16, 185, 129, 0.2);
+    }
+
+    .btn-icon-usage:hover {
+      background: #10b981;
+      color: white;
+      border-color: #10b981;
+    }
+
+    /* Flyout Panel Styles */
+    .flyout-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 10000;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .flyout-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 400px;
+      max-width: 90vw;
+      height: 100vh;
+      background: var(--dark-surface);
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      animation: slideInRight 0.3s ease;
+    }
+
+    @keyframes slideInRight {
+      from {
+        transform: translateX(100%);
+      }
+      to {
+        transform: translateX(0);
+      }
+    }
+
+    .flyout-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 1.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .flyout-title h2 {
+      margin: 0 0 0.25rem 0;
+      color: var(--text-light);
+      font-size: 1.5rem;
+    }
+
+    .flyout-title .tenant-name {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .flyout-body {
+      flex: 1;
+      padding: 1.5rem;
+      overflow-y: auto;
+    }
+
+    .tier-section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 12px;
+      margin-bottom: 1.5rem;
+    }
+
+    .section-label {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .tier-badge.large {
+      padding: 0.5rem 1rem;
+      font-size: 0.9rem;
+    }
+
+    .usage-metrics {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .usage-metric {
+      background: rgba(0, 0, 0, 0.2);
+      padding: 1rem;
+      border-radius: 12px;
+    }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+
+    .metric-label {
+      color: var(--text-light);
+      font-weight: 500;
+    }
+
+    .metric-value {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .progress-bar {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #34d399);
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+
+    .progress-fill.warning {
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    }
+
+    .progress-fill.critical {
+      background: linear-gradient(90deg, #ef4444, #f87171);
+    }
+
+    .metric-percentage {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    .info-section {
+      margin-top: 1.5rem;
+      padding: 1rem;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 12px;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0;
+    }
+
+    .info-row:not(:last-child) {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .info-value {
+      color: var(--text-light);
+      font-size: 0.9rem;
+    }
+
+    .last-updated-section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 12px;
+      margin-top: 1.5rem;
+    }
+
+    .last-updated-value {
+      color: var(--text-light);
+      font-size: 0.9rem;
+    }
+
+    .flyout-footer {
+      padding: 1.5rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: flex-end;
+    }
   `]
 })
 export class TenantListComponent implements OnInit {
   private tenantService = inject(SuperAdminTenantService);
   private domainManagementService = inject(DomainManagementService);
+  private ticketService = inject(TicketService);
 
   // State
   tenants = signal<Tenant[]>([]);
@@ -1089,11 +1428,23 @@ export class TenantListComponent implements OnInit {
   showDeleteModal = signal(false);
   tenantToDelete = signal<Tenant | null>(null);
   deleting = signal(false);
+  unresolvedTicketCount = signal(0);
 
   // DNS Modal State
   showDnsModal = signal(false);
   dnsTenant = signal<Tenant | null>(null);
   refreshingDns = signal(false);
+
+  // Usage Flyout State
+  showUsageFlyout = signal(false);
+  usageTenant = signal<Tenant | null>(null);
+
+  // Tier limits for usage calculations
+  private tierLimits = {
+    basic: { storageGB: 2, galleries: 5, pages: 3 },
+    premium: { storageGB: 10, galleries: 25, pages: 10 },
+    enterprise: { storageGB: 50, galleries: 100, pages: 50 }
+  };
 
   // Computed
   filteredTenants = computed(() => {
@@ -1131,6 +1482,7 @@ export class TenantListComponent implements OnInit {
 
   ngOnInit() {
     this.loadTenants();
+    this.loadUnresolvedTicketCount();
   }
 
   loadTenants() {
@@ -1150,6 +1502,20 @@ export class TenantListComponent implements OnInit {
     });
   }
 
+  loadUnresolvedTicketCount() {
+    this.ticketService.getAllTickets().subscribe({
+      next: (tickets) => {
+        const unresolvedCount = tickets.filter(
+          t => t.status !== 'resolved' && t.status !== 'closed'
+        ).length;
+        this.unresolvedTicketCount.set(unresolvedCount);
+      },
+      error: (err) => {
+        console.error('Error loading ticket count:', err);
+      }
+    });
+  }
+
   onSearchChange() {
     // Search is reactive through computed signal
   }
@@ -1160,12 +1526,57 @@ export class TenantListComponent implements OnInit {
 
   formatDate(date: Date | any): string {
     if (!date) return 'N/A';
-    const d = date instanceof Date ? date : new Date(date);
+    // Handle Firestore Timestamp objects
+    let d: Date;
+    if (date && typeof date.toDate === 'function') {
+      d = date.toDate();
+    } else if (date instanceof Date) {
+      d = date;
+    } else {
+      d = new Date(date);
+    }
+    // Check for invalid date
+    if (isNaN(d.getTime())) return 'N/A';
     return d.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
     });
+  }
+
+  /**
+   * Get storage percentage for a tenant
+   */
+  getStoragePercentage(tenant: Tenant): number {
+    if (!tenant.usage) return 0;
+    const limits = { basic: 2, premium: 10, enterprise: 50 };
+    const limitGB = limits[tenant.subscriptionTier] || 2;
+    const limitBytes = limitGB * 1024 * 1024 * 1024;
+    return Math.min(100, (tenant.usage.storageUsedBytes / limitBytes) * 100);
+  }
+
+  /**
+   * Format tenant storage usage for display
+   */
+  formatTenantStorage(tenant: Tenant): string {
+    if (!tenant.usage) return '-';
+    const bytes = tenant.usage.storageUsedBytes;
+    const limits = { basic: 2, premium: 10, enterprise: 50 };
+    const limitGB = limits[tenant.subscriptionTier] || 2;
+
+    // Format bytes
+    let usedStr: string;
+    if (bytes === 0) {
+      usedStr = '0';
+    } else if (bytes < 1024 * 1024) {
+      usedStr = `${(bytes / 1024).toFixed(0)} KB`;
+    } else if (bytes < 1024 * 1024 * 1024) {
+      usedStr = `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    } else {
+      usedStr = `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    }
+
+    return `${usedStr} / ${limitGB} GB`;
   }
 
   /**
@@ -1304,5 +1715,57 @@ export class TenantListComponent implements OnInit {
     } catch (err) {
       console.error('Failed to copy:', err);
     }
+  }
+
+  /**
+   * Show usage flyout panel
+   */
+  showUsagePanel(tenant: Tenant) {
+    this.usageTenant.set(tenant);
+    this.showUsageFlyout.set(true);
+  }
+
+  /**
+   * Close usage flyout panel
+   */
+  closeUsagePanel() {
+    this.showUsageFlyout.set(false);
+    this.usageTenant.set(null);
+  }
+
+  /**
+   * Get galleries usage string for display
+   */
+  getGalleriesUsage(tenant: Tenant): string {
+    const used = tenant.usage?.galleriesCount || 0;
+    const limit = this.tierLimits[tenant.subscriptionTier]?.galleries || 5;
+    return `${used} / ${limit}`;
+  }
+
+  /**
+   * Get galleries percentage for progress bar
+   */
+  getGalleriesPercentage(tenant: Tenant): number {
+    const used = tenant.usage?.galleriesCount || 0;
+    const limit = this.tierLimits[tenant.subscriptionTier]?.galleries || 5;
+    return Math.min(100, (used / limit) * 100);
+  }
+
+  /**
+   * Get pages usage string for display
+   */
+  getPagesUsage(tenant: Tenant): string {
+    const used = tenant.usage?.pagesCount || 0;
+    const limit = this.tierLimits[tenant.subscriptionTier]?.pages || 3;
+    return `${used} / ${limit}`;
+  }
+
+  /**
+   * Get pages percentage for progress bar
+   */
+  getPagesPercentage(tenant: Tenant): number {
+    const used = tenant.usage?.pagesCount || 0;
+    const limit = this.tierLimits[tenant.subscriptionTier]?.pages || 3;
+    return Math.min(100, (used / limit) * 100);
   }
 }

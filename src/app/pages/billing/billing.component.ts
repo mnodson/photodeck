@@ -226,6 +226,42 @@ import { BillingInterval, TIER_FEATURES } from '../../models/tenant.model';
                 </div>
               </div>
 
+              <!-- Active Discount Banner -->
+              @if (hasDiscount()) {
+                <div class="discount-banner">
+                  <div class="discount-banner-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                      <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                    </svg>
+                  </div>
+                  <div class="discount-banner-content">
+                    <div class="discount-banner-title">
+                      <span class="discount-name">{{ paymentService.subscription()?.discount?.couponName }}</span>
+                      <span class="discount-amount-badge">
+                        @if (paymentService.subscription()?.discount?.percentOff) {
+                          {{ paymentService.subscription()?.discount?.percentOff }}% off
+                        } @else if (paymentService.subscription()?.discount?.amountOff) {
+                          {{ paymentService.formatAmount(paymentService.subscription()?.discount?.amountOff || 0, paymentService.subscription()?.discount?.currency || 'usd') }} off
+                        }
+                      </span>
+                    </div>
+                    <div class="discount-banner-details">
+                      @if (paymentService.subscription()?.discount?.promotionCode) {
+                        <span class="promo-code-badge">{{ paymentService.subscription()?.discount?.promotionCode }}</span>
+                      }
+                      <span class="discount-duration">
+                        @switch (paymentService.subscription()?.discount?.duration) {
+                          @case ('forever') { Applied forever }
+                          @case ('once') { One-time discount }
+                          @case ('repeating') { {{ paymentService.subscription()?.discount?.durationInMonths }} months remaining }
+                        }
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              }
+
               <div class="subscription-details">
                 <div class="detail-item">
                   <span class="detail-label">Status</span>
@@ -784,9 +820,84 @@ import { BillingInterval, TIER_FEATURES } from '../../models/tenant.model';
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      margin-bottom: 2rem;
+      margin-bottom: 1.5rem;
       padding-bottom: 1.5rem;
       border-bottom: 1px solid var(--dark-surface-alt);
+    }
+
+    /* Discount Banner */
+    .discount-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(34, 197, 94, 0.05));
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .discount-banner-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      background: rgba(34, 197, 94, 0.2);
+      border-radius: 10px;
+      color: #22c55e;
+      flex-shrink: 0;
+    }
+
+    .discount-banner-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .discount-banner-title {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.375rem;
+    }
+
+    .discount-name {
+      font-weight: 600;
+      color: var(--text-light);
+      font-size: 1rem;
+    }
+
+    .discount-amount-badge {
+      display: inline-block;
+      background: #22c55e;
+      color: white;
+      padding: 0.25rem 0.625rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .discount-banner-details {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .promo-code-badge {
+      font-family: monospace;
+      background: rgba(124, 58, 237, 0.2);
+      color: #a78bfa;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    .discount-duration {
+      font-size: 0.8rem;
+      color: var(--text-muted);
     }
 
     .subscription-tier {
@@ -1181,6 +1292,18 @@ export class BillingComponent implements OnInit {
   pricing = PRICING;
   tierFeatures = TIER_FEATURES;
 
+  // Debug: Check if discount data is available
+  hasDiscount = computed(() => {
+    const subscription = this.paymentService.subscription();
+    const discount = subscription?.discount;
+    console.log('Billing discount check:', {
+      hasSubscription: !!subscription,
+      subscriptionStatus: subscription?.subscriptionStatus,
+      discount,
+    });
+    return !!discount;
+  });
+
   currentFeatures = computed(() => {
     const tier = this.paymentService.subscriptionTier();
     const features = TIER_FEATURES[tier];
@@ -1204,7 +1327,17 @@ export class BillingComponent implements OnInit {
     this.router.navigate(['/login']);
   }
 
-  ngOnInit() {
+  async ngOnInit() {
+    // Refresh tenant data to ensure we have the latest subscription info (including discounts)
+    const refreshedTenant = await this.tenantService.refreshTenant();
+
+    console.log('Billing ngOnInit - Tenant refreshed:', {
+      tenantId: refreshedTenant?.id,
+      stripeData: refreshedTenant?.stripe,
+      hasDiscount: !!refreshedTenant?.stripe?.discount,
+      discount: refreshedTenant?.stripe?.discount,
+    });
+
     if (this.paymentService.isSubscriptionActive()) {
       this.loadInvoices();
     }

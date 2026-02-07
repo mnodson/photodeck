@@ -2,13 +2,14 @@ import { Component, signal, inject, computed, effect, DOCUMENT } from '@angular/
 import { RouterOutlet, Router, NavigationStart, NavigationEnd, NavigationCancel, NavigationError } from '@angular/router';
 import { NavigationComponent } from './components/navigation.component';
 import { PromotionalBannerComponent } from './components/promotional-banner.component';
+import { MaintenanceBannerComponent } from './components/maintenance-banner/maintenance-banner.component';
 import { TenantService } from './services/tenant.service';
 import { shutterAnimation } from './route-animations';
 import { filter } from 'rxjs/operators';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, NavigationComponent, PromotionalBannerComponent],
+  imports: [RouterOutlet, NavigationComponent, PromotionalBannerComponent, MaintenanceBannerComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   animations: [shutterAnimation]
@@ -24,13 +25,14 @@ export class App {
   // Computed: Detect if current route is an admin page (for theme isolation)
   isAdminPage = computed(() => this.isAdminRoute(this.currentUrl()));
 
-  // Computed: Hide navigation for all platform pages, shared galleries, and billing
+  // Computed: Hide navigation for all platform pages, shared galleries, billing, and maintenance
   showNavigation = computed(() => {
     const isPlatform = this.tenantService.isPlatformTenant();
     const isLoading = this.tenantService.loading();
     const url = this.currentUrl();
     const isSharedGallery = url.includes('/gallery/shared/');
     const isBillingPage = url.startsWith('/billing');
+    const isMaintenancePage = url.startsWith('/maintenance');
 
     // Don't show navigation while tenant is loading (prevents flash)
     if (isLoading) {
@@ -41,7 +43,7 @@ export class App {
     // Platform pages include: /, /privacy, /terms, /faq
     const isPlatformPage = isPlatform && this.isPlatformPublicPage(url);
 
-    return this.navigationVisible() && !isSharedGallery && !isPlatformPage && !isBillingPage;
+    return this.navigationVisible() && !isSharedGallery && !isPlatformPage && !isBillingPage && !isMaintenancePage;
   });
 
   constructor() {
@@ -104,7 +106,8 @@ export class App {
       '/billing-admin',
       '/billing',
       '/login',
-      '/support'
+      '/support',
+      '/maintenance'
       // Note: /super-admin intentionally excluded - uses platform tenant theme
     ];
 

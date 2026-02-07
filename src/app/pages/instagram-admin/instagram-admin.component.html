@@ -244,6 +244,39 @@
   </div>
 
   @if (isConnected()) {
+  <!-- Tab Navigation -->
+  <div class="tabs-container">
+    <div class="tabs-nav">
+      <button
+        class="tab-btn"
+        [class.active]="activeTab() === 'newPost'"
+        (click)="activeTab.set('newPost')">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        New Post
+      </button>
+      <button
+        class="tab-btn"
+        [class.active]="activeTab() === 'recentPosts'"
+        (click)="activeTab.set('recentPosts')">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+        Recent Posts
+        @if (posts().length > 0) {
+        <span class="tab-badge">{{ posts().length }}</span>
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (activeTab() === 'recentPosts') {
   <!-- Recent Posts Section -->
   <div class="posts-section">
     <h2>Recent Posts</h2>
@@ -284,8 +317,19 @@
           <span>Deleted on Instagram</span>
         </div>
         }
-        <img [src]="post.imageUrl" [alt]="post.caption" class="post-image" loading="lazy" decoding="async" width="250"
-          height="250" (error)="handlePostImageError($event, post)" />
+        <div class="post-image-container">
+          <img [src]="post.imageUrl" [alt]="post.caption" class="post-image" loading="lazy" decoding="async" width="250"
+            height="250" (error)="handlePostImageError($event, post)" />
+          @if (post.isCarousel && post.imageUrls && post.imageUrls.length > 1) {
+          <!-- Carousel indicator icon (like Instagram) -->
+          <div class="carousel-indicator-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </div>
+          }
+        </div>
         <div class="post-info">
           @if (post.deletedOnInstagram) {
           <div class="deleted-notice">
@@ -348,11 +392,50 @@
     <p class="no-posts">No posts yet. Select an image below to create your first post.</p>
     }
   </div>
+  }
 
+  @if (activeTab() === 'newPost') {
   <!-- Portfolio Images Grid -->
   <div class="images-section">
-    <h2>Post to Instagram</h2>
-    <p class="section-description">Select an image from your portfolio to post to Instagram</p>
+    <div class="images-section-header">
+      <div>
+        <h2>Post to Instagram</h2>
+        <p class="section-description">
+          @if (isMultiSelect()) {
+          Select up to 10 images to create a carousel post
+          } @else {
+          Select an image from your portfolio to post to Instagram
+          }
+        </p>
+      </div>
+      <div class="images-actions">
+        @if (isMultiSelect() && selectedImages().length > 0) {
+        <button class="btn-primary" (click)="openMultiPostModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+          </svg>
+          Post {{ selectedImages().length }} Image{{ selectedImages().length > 1 ? 's' : '' }}
+        </button>
+        }
+        <button class="btn-secondary" (click)="toggleMultiSelect()">
+          @if (isMultiSelect()) {
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+          Cancel
+          } @else {
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"></path>
+            <path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"></path>
+          </svg>
+          Multi-Select
+          }
+        </button>
+      </div>
+    </div>
 
     @if (portfolioImages().length === 0) {
     <div class="empty-state">
@@ -367,23 +450,38 @@
     </div>
     } @else {
     <div class="images-grid">
-      @for (image of portfolioImages(); track image.id) {
-      <div class="image-card" (click)="openPostModal(image)">
+      @for (image of portfolioImages(); track image.id; let idx = $index) {
+      <div class="image-card"
+           [class.selected]="isMultiSelect() && isImageSelected(image)"
+           (click)="isMultiSelect() ? toggleImageSelection(image, $event) : openPostModal(image)">
         <img [src]="image.thumbnailUrl || image.url" [alt]="image.filename" loading="lazy" decoding="async" />
-        <div class="image-overlay">
+        @if (isMultiSelect()) {
+        <div class="image-checkbox" [class.checked]="isImageSelected(image)">
+          @if (isImageSelected(image)) {
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          }
+        </div>
+        @if (isImageSelected(image)) {
+        <div class="selection-number">{{ getSelectionNumber(image) }}</div>
+        }
+        }
+        <div class="image-overlay" [class.multi-select-mode]="isMultiSelect()">
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="2">
             <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
             <polyline points="16 6 12 2 8 6"></polyline>
             <line x1="12" y1="2" x2="12" y2="15"></line>
           </svg>
-          <span>Post to Instagram</span>
+          <span>@if (isMultiSelect()) { Select } @else { Post to Instagram }</span>
         </div>
       </div>
       }
     </div>
     }
   </div>
+  }
   }
   }
 </div>
@@ -432,11 +530,26 @@
       <!-- Upload Animation -->
       <div class="upload-animation-container">
         <div class="upload-animation">
-          <!-- Floating image -->
+          @if (carouselImages().length > 1) {
+          <!-- Multiple images arranged in circle -->
+          <div class="upload-carousel-circle" [class.complete]="uploadComplete()">
+            @for (carouselImg of carouselImages(); track carouselImg.portfolioImageId; let idx = $index) {
+            <div class="upload-carousel-item"
+                 [style.--item-index]="idx"
+                 [style.--total-items]="carouselImages().length">
+              <div class="upload-carousel-item-inner">
+                <img [src]="carouselImg.imageUrl" alt="Image {{ idx + 1 }}" />
+              </div>
+            </div>
+            }
+          </div>
+          } @else {
+          <!-- Single image (original animation) -->
           <div class="upload-image-wrapper" [class.complete]="uploadComplete()">
-            <img [src]="croppedImageUrl() || selectedImage()?.url" alt="Uploading" class="upload-preview-image" />
+            <img [src]="carouselImages()[0]?.imageUrl || selectedImage()?.url" alt="Uploading" class="upload-preview-image" />
             <div class="upload-image-glow"></div>
           </div>
+          }
 
           <!-- Particles -->
           <div class="upload-particles">
@@ -462,6 +575,9 @@
               <circle cx="17.5" cy="6.5" r="1.5" fill="url(#ig-upload-gradient)" stroke="none"></circle>
             </svg>
             <div class="destination-pulse"></div>
+            @if (carouselImages().length > 1) {
+            <span class="upload-count">{{ carouselImages().length }}</span>
+            }
           </div>
 
           <!-- Success checkmark -->
@@ -485,10 +601,20 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
+              @if (carouselImages().length > 1) {
+              Carousel posted successfully!
+              } @else {
               Posted successfully!
+              }
             </span>
             } @else {
-            <span class="status-uploading">Posting to Instagram...</span>
+            <span class="status-uploading">
+              @if (carouselImages().length > 1) {
+              Posting {{ carouselImages().length }} images to Instagram...
+              } @else {
+              Posting to Instagram...
+              }
+            </span>
             <span class="status-percent">{{ uploadProgress() }}%</span>
             }
           </div>
@@ -499,6 +625,17 @@
       <div class="step-content step-adjust">
         <div class="adjust-layout">
           <div class="cropper-container-large">
+            <!-- Image counter for carousel -->
+            @if (selectedImages().length > 1) {
+            <div class="image-counter">
+              <span class="counter-text">Image {{ currentImageIndex() + 1 }} of {{ selectedImages().length }}</span>
+              <div class="counter-dots">
+                @for (img of selectedImages(); track img.id; let idx = $index) {
+                <div class="counter-dot" [class.active]="idx === currentImageIndex()"></div>
+                }
+              </div>
+            </div>
+            }
             <!-- Loading state -->
             @if (!cropperReady()) {
             <div class="cropper-loading">
@@ -509,9 +646,37 @@
             <div class="cropper-wrapper-large" [class.cropper-ready]="cropperReady()">
               <img #cropperImage [src]="selectedImage()?.url" alt="Crop preview" class="cropper-image" />
             </div>
+            <!-- Navigation arrows for carousel -->
+            @if (selectedImages().length > 1) {
+            <div class="carousel-navigation">
+              <button class="carousel-nav-btn prev" (click)="goToPreviousImage()" [disabled]="currentImageIndex() === 0" title="Previous image">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <button class="carousel-nav-btn next" (click)="goToNextImage()" [disabled]="currentImageIndex() === selectedImages().length - 1" title="Next image">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+            }
           </div>
 
           <div class="adjust-controls">
+            @if (selectedImages().length > 1) {
+            <div class="carousel-info-card">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <div>
+                <h5>Creating Carousel Post</h5>
+                <p>Adjust and crop each image. Click "Next" to move to the next image or go to caption when done.</p>
+              </div>
+            </div>
+            }
             <div class="control-card">
               <h4>
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -587,10 +752,42 @@
                 </svg>
               </div>
 
-              <!-- Post Image (Cropped) -->
+              <!-- Post Image (Cropped) - Carousel or Single -->
               <div class="ig-image-container" [class.portrait]="cropAspectRatio() === 'portrait'"
                 [class.landscape]="cropAspectRatio() === 'landscape'">
+                @if (carouselImages().length > 1) {
+                <!-- Carousel preview with navigation -->
+                <img [src]="carouselImages()[previewImageIndex()].imageUrl" alt="Carousel preview" class="ig-image" />
+
+                <!-- Carousel navigation arrows -->
+                <button class="ig-carousel-nav prev"
+                        (click)="goToPreviousPreviewImage()"
+                        [disabled]="previewImageIndex() === 0"
+                        [style.display]="previewImageIndex() === 0 ? 'none' : 'flex'">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                  </svg>
+                </button>
+
+                <button class="ig-carousel-nav next"
+                        (click)="goToNextPreviewImage()"
+                        [disabled]="previewImageIndex() === carouselImages().length - 1"
+                        [style.display]="previewImageIndex() === carouselImages().length - 1 ? 'none' : 'flex'">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </button>
+
+                <!-- Carousel indicator dots -->
+                <div class="ig-carousel-indicators">
+                  @for (img of carouselImages(); track img.portfolioImageId; let idx = $index) {
+                  <div class="ig-carousel-dot" [class.active]="idx === previewImageIndex()"></div>
+                  }
+                </div>
+                } @else {
+                <!-- Single image preview -->
                 <img [src]="croppedImageUrl() || selectedImage()?.url" alt="Post preview" class="ig-image" />
+                }
               </div>
 
               <!-- Post Actions -->
@@ -639,6 +836,42 @@
           </div>
 
           <div class="caption-panel">
+            <!-- Mixed Aspect Ratio Warning -->
+            @if (hasMixedAspectRatios()) {
+            <div class="aspect-ratio-warning">
+              <div class="warning-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+              <div class="warning-content">
+                <h4>Mixed Aspect Ratios</h4>
+                <div class="aspect-ratio-summary">
+                  @if (aspectRatioSummary().square > 0) {
+                  <span class="ratio-badge">{{ aspectRatioSummary().square }} Square</span>
+                  }
+                  @if (aspectRatioSummary().portrait > 0) {
+                  <span class="ratio-badge">{{ aspectRatioSummary().portrait }} Portrait</span>
+                  }
+                  @if (aspectRatioSummary().landscape > 0) {
+                  <span class="ratio-badge">{{ aspectRatioSummary().landscape }} Landscape</span>
+                  }
+                  @if (aspectRatioSummary().free > 0) {
+                  <span class="ratio-badge">{{ aspectRatioSummary().free }} Free</span>
+                  }
+                </div>
+              </div>
+              <button class="btn-fix" (click)="standardizeAspectRatios()" title="Standardize all images to the same aspect ratio">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"></path>
+                </svg>
+                Fix
+              </button>
+            </div>
+            }
+
             <div class="caption-card">
               <h4>
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -749,7 +982,11 @@
         Cancel
       </button>
       <button (click)="goToNextStep()" class="btn-primary btn-next">
+        @if (selectedImages().length > 1 && currentImageIndex() < selectedImages().length - 1) {
+        Next Image
+        } @else {
         Next: Add Caption
+        }
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
           stroke="currentColor" stroke-width="2">
           <line x1="5" y1="12" x2="19" y2="12"></line>

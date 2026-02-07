@@ -28,6 +28,14 @@ export interface InstagramPost {
   imageUrl: string;
   /** Original portfolio image URL (Firebase Storage) - fallback when Instagram URL expires */
   originalImageUrl?: string;
+  /** Multiple portfolio image IDs for carousel posts */
+  portfolioImageIds?: string[];
+  /** Multiple image URLs for carousel posts */
+  imageUrls?: string[];
+  /** Multiple original portfolio image URLs for carousel posts */
+  originalImageUrls?: string[];
+  /** True if this is a carousel post with multiple images */
+  isCarousel?: boolean;
   caption: string;
   permalink: string;
   postedAt: Timestamp;
@@ -250,6 +258,37 @@ export class InstagramService {
       const error = await response.json();
       console.error('Create media container error:', error);
       throw new Error(error.error?.message || 'Failed to create media container');
+    }
+
+    const data = await response.json();
+    return data.id;
+  }
+
+  /**
+   * Create a carousel container for Instagram post with multiple images
+   */
+  async createCarouselContainer(
+    instagramAccountId: string,
+    childrenIds: string[],
+    caption: string,
+    accessToken: string
+  ): Promise<string> {
+    const params = new URLSearchParams({
+      media_type: 'CAROUSEL',
+      children: childrenIds.join(','),
+      caption,
+      access_token: accessToken,
+    });
+
+    const response = await fetch(
+      `https://graph.facebook.com/v18.0/${instagramAccountId}/media?${params.toString()}`,
+      { method: 'POST' }
+    );
+
+    if (!response.ok) {
+      const error = await response.json();
+      console.error('Create carousel container error:', error);
+      throw new Error(error.error?.message || 'Failed to create carousel container');
     }
 
     const data = await response.json();

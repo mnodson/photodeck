@@ -33,3 +33,52 @@ GITHUB_UPLOAD_TOKEN=your_token node scripts/inject-env.js
 ### Local Development
 
 For local development, manually replace `'YOUR_GITHUB_PAT_HERE'` in `src/environments/environment.ts` with your actual GitHub PAT. Never commit your real token to the repository.
+
+## create-maintenance-doc.js
+
+Creates or updates the `settings/maintenance` Firestore document using the Firebase Admin SDK, bypassing security rules.
+
+### Prerequisites
+
+1. **Install firebase-admin**:
+   ```bash
+   npm install firebase-admin
+   ```
+
+2. **Service Account Key**: Download from Firebase Console → Project Settings → Service Accounts → Generate New Private Key
+
+### Usage
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS="path/to/serviceAccountKey.json"
+node scripts/create-maintenance-doc.js
+```
+
+### What it does
+
+- Checks if super admin documents exist
+- Creates the `settings/maintenance` document with default values:
+  - `enabled: false`
+  - `message: ""`
+  - `activatedAt: null`
+  - `activatedBy: ""`
+- Verifies the document was created successfully
+
+### Troubleshooting
+
+**Error: "Could not load the default credentials"**
+- Set `GOOGLE_APPLICATION_CREDENTIALS` to the absolute path of your service account key
+
+**Error: "No super admin documents found"**
+- Create a super admin document in Firestore with your Firebase Auth UID as the document ID
+
+**Permission errors in the app**
+1. Deploy Firestore rules: `firebase deploy --only firestore:rules`
+2. Check the diagnostic section at `/super-admin/maintenance` to verify your UID matches the super admin document ID
+3. Verify rules are correct in Firebase Console → Firestore Database → Rules
+
+### Security Notes
+
+- This script uses Admin SDK with full database access
+- Never commit `serviceAccountKey.json` to version control
+- Add `**/serviceAccountKey.json` to `.gitignore`

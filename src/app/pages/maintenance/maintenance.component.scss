@@ -1,0 +1,551 @@
+.maintenance-container {
+  min-height: 100vh;
+  background: radial-gradient(
+    ellipse at top,
+    var(--dark-surface-alt, #2a1f3d) 0%,
+    var(--dark-bg, #0f0a19) 100%
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+// Floating background icons
+.floating-icon {
+  position: absolute;
+  opacity: 0.05;
+  font-size: 120px;
+  color: var(--primary-purple, #c084fc);
+  animation: float 6s ease-in-out infinite;
+  pointer-events: none;
+
+  &.icon-1 {
+    top: 10%;
+    left: 10%;
+    animation-delay: 0s;
+  }
+
+  &.icon-2 {
+    top: 20%;
+    right: 10%;
+    animation-delay: -2s;
+    font-size: 100px;
+  }
+
+  &.icon-3 {
+    bottom: 20%;
+    left: 15%;
+    animation-delay: -4s;
+    font-size: 90px;
+  }
+
+  &.icon-4 {
+    bottom: 30%;
+    right: 20%;
+    animation-delay: -3s;
+    font-size: 110px;
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-20px) rotate(5deg);
+  }
+}
+
+// Main content
+.maintenance-content {
+  max-width: 900px;
+  width: 100%;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+
+// Hero section
+.hero-section {
+  margin-bottom: 4rem;
+  animation: fadeInUp 0.8s ease forwards;
+}
+
+.icon-container {
+  margin-bottom: 2rem;
+  display: inline-block;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.maintenance-icon {
+  font-size: 120px;
+  background: linear-gradient(135deg, var(--primary-purple, #c084fc), var(--secondary-purple, #8b5cf6));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 10px 30px rgba(192, 132, 252, 0.4));
+}
+
+.gradient-text {
+  font-size: 3.5rem;
+  font-weight: 300;
+  letter-spacing: -1px;
+  margin-bottom: 1.5rem;
+  background: linear-gradient(
+    90deg,
+    var(--primary-purple, #c084fc) 0%,
+    var(--light-purple, #e6d7ff) 50%,
+    var(--primary-purple, #c084fc) 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 3s linear infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.message {
+  font-size: 1.25rem;
+  color: var(--text-light, #e6d7ff);
+  font-weight: 300;
+  line-height: 1.6;
+  margin-bottom: 2rem;
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.business-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  background: rgba(192, 132, 252, 0.1);
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  border-radius: 50px;
+  backdrop-filter: blur(10px);
+  color: var(--text-light, #e6d7ff);
+  font-weight: 400;
+  letter-spacing: 0.5px;
+
+  .material-icons {
+    font-size: 20px;
+    color: var(--primary-purple, #c084fc);
+  }
+}
+
+// Features section
+.features-section {
+  margin-bottom: 3rem;
+
+  h2 {
+    font-size: 2rem;
+    font-weight: 300;
+    color: var(--text-light, #e6d7ff);
+    margin-bottom: 2.5rem;
+    animation: fadeInUp 0.8s ease forwards;
+    animation-delay: 0.2s;
+    opacity: 0;
+  }
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+
+.feature-card {
+  background: rgba(30, 20, 40, 0.6);
+  border: 1px solid rgba(192, 132, 252, 0.2);
+  border-radius: 12px;
+  padding: 2rem 1.5rem;
+  backdrop-filter: blur(10px);
+  transition: all 0.3s ease;
+  animation: fadeInUp 0.6s ease forwards;
+  opacity: 0;
+
+  &:hover {
+    transform: translateY(-5px);
+    border-color: rgba(192, 132, 252, 0.5);
+    box-shadow: 0 10px 30px rgba(192, 132, 252, 0.2);
+  }
+
+  .feature-icon {
+    margin-bottom: 1rem;
+
+    .material-icons {
+      font-size: 48px;
+      background: linear-gradient(135deg, var(--primary-purple, #c084fc), var(--secondary-purple, #8b5cf6));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+  }
+
+  h3 {
+    font-size: 1.25rem;
+    font-weight: 400;
+    color: var(--text-light, #e6d7ff);
+    margin-bottom: 0.75rem;
+  }
+
+  p {
+    font-size: 0.95rem;
+    color: var(--text-muted, #b8a9d1);
+    font-weight: 300;
+    line-height: 1.6;
+  }
+}
+
+// Footer message
+.footer-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  animation: fadeInUp 1s ease forwards;
+  animation-delay: 0.4s;
+  opacity: 0;
+
+  p {
+    font-size: 1rem;
+    color: var(--text-muted, #b8a9d1);
+    font-weight: 300;
+    font-style: italic;
+  }
+}
+
+.pulse-indicator {
+  width: 12px;
+  height: 12px;
+  background: var(--primary-purple, #c084fc);
+  border-radius: 50%;
+  position: relative;
+  animation: pulse 2s ease-in-out infinite;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 100%;
+    height: 100%;
+    background: var(--primary-purple, #c084fc);
+    border-radius: 50%;
+    animation: ripple 2s ease-out infinite;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(3);
+    opacity: 0;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// We're Back Overlay
+.we-are-back-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(15, 10, 25, 0.98);
+  backdrop-filter: blur(10px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.5s ease forwards;
+}
+
+.we-are-back-content {
+  text-align: center;
+  max-width: 600px;
+  padding: 3rem 2rem;
+  animation: scaleIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.celebration-icon {
+  margin-bottom: 2rem;
+  animation: celebrationPop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+
+  .material-icons {
+    font-size: 120px;
+    background: linear-gradient(135deg, #22c55e, #86efac);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 10px 30px rgba(34, 197, 94, 0.5));
+  }
+}
+
+.gradient-text-green {
+  font-size: 3.5rem;
+  font-weight: 300;
+  letter-spacing: -1px;
+  margin-bottom: 1rem;
+  background: linear-gradient(
+    90deg,
+    #22c55e 0%,
+    #86efac 50%,
+    #22c55e 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 3s linear infinite;
+}
+
+.back-message {
+  font-size: 1.25rem;
+  color: var(--text-light, #e6d7ff);
+  font-weight: 300;
+  margin-bottom: 3rem;
+  opacity: 0;
+  animation: fadeInUp 0.6s ease forwards 0.3s;
+}
+
+.countdown-container {
+  margin-bottom: 2rem;
+  opacity: 0;
+  animation: fadeInUp 0.6s ease forwards 0.5s;
+}
+
+.countdown-circle {
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 1rem;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(134, 239, 172, 0.2));
+  border: 2px solid rgba(34, 197, 94, 0.5);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 30px rgba(34, 197, 94, 0.3);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.countdown-number {
+  font-size: 2.5rem;
+  font-weight: 300;
+  background: linear-gradient(135deg, #22c55e, #86efac);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.redirect-text {
+  font-size: 1rem;
+  color: var(--text-muted, #b8a9d1);
+  font-weight: 300;
+}
+
+.progress-bar-container {
+  width: 100%;
+  height: 4px;
+  background: rgba(34, 197, 94, 0.2);
+  border-radius: 4px;
+  overflow: hidden;
+  opacity: 0;
+  animation: fadeInUp 0.6s ease forwards 0.7s;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #22c55e, #86efac);
+  border-radius: 4px;
+  transition: width 0.05s linear;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.8);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes celebrationPop {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-180deg);
+  }
+  60% {
+    transform: scale(1.2) rotate(10deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+// Mobile responsive
+@media (max-width: 768px) {
+  .maintenance-container {
+    padding: 1.5rem;
+  }
+
+  .floating-icon {
+    font-size: 80px;
+
+    &.icon-2, &.icon-3, &.icon-4 {
+      font-size: 70px;
+    }
+  }
+
+  .hero-section {
+    margin-bottom: 3rem;
+  }
+
+  .maintenance-icon {
+    font-size: 80px;
+  }
+
+  .gradient-text {
+    font-size: 2.5rem;
+  }
+
+  .message {
+    font-size: 1.1rem;
+  }
+
+  .features-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .feature-card {
+    padding: 1.5rem;
+  }
+
+  .features-section h2 {
+    font-size: 1.75rem;
+  }
+
+  // We're Back mobile styles
+  .we-are-back-content {
+    padding: 2rem 1.5rem;
+  }
+
+  .celebration-icon .material-icons {
+    font-size: 80px;
+  }
+
+  .gradient-text-green {
+    font-size: 2.5rem;
+  }
+
+  .back-message {
+    font-size: 1.1rem;
+  }
+
+  .countdown-circle {
+    width: 70px;
+    height: 70px;
+  }
+
+  .countdown-number {
+    font-size: 2rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .gradient-text {
+    font-size: 2rem;
+  }
+
+  .maintenance-icon {
+    font-size: 60px;
+  }
+
+  .message {
+    font-size: 1rem;
+  }
+
+  .features-section h2 {
+    font-size: 1.5rem;
+  }
+
+  // We're Back small mobile styles
+  .celebration-icon .material-icons {
+    font-size: 60px;
+  }
+
+  .gradient-text-green {
+    font-size: 2rem;
+  }
+
+  .back-message {
+    font-size: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .countdown-circle {
+    width: 60px;
+    height: 60px;
+  }
+
+  .countdown-number {
+    font-size: 1.75rem;
+  }
+
+  .redirect-text {
+    font-size: 0.9rem;
+  }
+}

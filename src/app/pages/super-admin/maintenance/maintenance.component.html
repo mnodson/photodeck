@@ -1,0 +1,182 @@
+<div class="maintenance-admin-container">
+  <div class="page-header">
+    <h1>
+      <span class="material-icons">construction</span>
+      Maintenance Mode
+    </h1>
+    <p class="subtitle">Manage platform-wide maintenance settings</p>
+  </div>
+
+  <!-- Current Status Card -->
+  <div class="status-card">
+    <div class="status-header">
+      <h2>Current Status</h2>
+      <div class="status-badge" [class.active]="isEnabled()" [class.inactive]="!isEnabled()">
+        <span class="status-indicator"></span>
+        <span>{{ isEnabled() ? 'Maintenance Mode Active' : 'Site is Live' }}</span>
+      </div>
+    </div>
+
+    @if (config()) {
+      <div class="status-details">
+        <div class="detail-row">
+          <span class="label">
+            <span class="material-icons">person</span>
+            Activated By:
+          </span>
+          <span class="value">{{ config()?.activatedBy || 'N/A' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">
+            <span class="material-icons">schedule</span>
+            Activated At:
+          </span>
+          <span class="value">{{ formatDate(config()?.activatedAt) }}</span>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Warning Banner -->
+  @if (!isEnabled()) {
+    <div class="warning-banner">
+      <span class="material-icons">warning</span>
+      <div class="warning-content">
+        <strong>Important:</strong> Enabling maintenance mode will make the entire platform inaccessible to all users.
+        Only super admins will be able to access the site.
+      </div>
+    </div>
+  }
+
+  <!-- Maintenance Form -->
+  <form [formGroup]="maintenanceForm" class="maintenance-form">
+    <!-- Toggle Switch -->
+    <div class="form-section">
+      <div class="toggle-container">
+        <label class="toggle-label">
+          <input
+            type="checkbox"
+            formControlName="enabled"
+            class="toggle-input">
+          <span class="toggle-slider"></span>
+          <span class="toggle-text">{{ isEnabled() ? 'Disable' : 'Enable' }} Maintenance Mode</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Custom Message -->
+    <div class="form-section">
+      <label for="message" class="section-label">
+        <span class="material-icons">message</span>
+        Custom Message
+      </label>
+      <p class="helper-text">This message will be displayed to users visiting the site during maintenance.</p>
+      <textarea
+        id="message"
+        formControlName="message"
+        class="message-input"
+        rows="4"
+        placeholder="We're currently performing maintenance to improve your experience. We'll be back soon!"></textarea>
+      <div class="char-count">
+        {{ maintenanceForm.value.message?.length || 0 }} / 500 characters
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="form-actions">
+      <button
+        type="button"
+        class="btn-primary"
+        [disabled]="loading() || isSaving()"
+        (click)="toggleMaintenance()">
+        @if (loading() || isSaving()) {
+          <span class="material-icons spinning">sync</span>
+          Saving...
+        } @else {
+          <span class="material-icons">{{ isEnabled() ? 'power_settings_new' : 'build' }}</span>
+          {{ isEnabled() ? 'Disable Maintenance' : 'Enable Maintenance' }}
+        }
+      </button>
+
+      @if (isEnabled()) {
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="loading() || isSaving()"
+          (click)="updateMessage()">
+          <span class="material-icons">edit</span>
+          Update Message
+        </button>
+      }
+    </div>
+
+    <!-- Success/Error Messages -->
+    @if (saveSuccess()) {
+      <div class="alert alert-success">
+        <span class="material-icons">check_circle</span>
+        Changes saved successfully!
+      </div>
+    }
+
+    @if (saveError()) {
+      <div class="alert alert-error">
+        <span class="material-icons">error</span>
+        {{ saveError() }}
+      </div>
+    }
+  </form>
+
+  <!-- Diagnostic Section -->
+  <div class="diagnostic-section">
+    <h3>
+      <span class="material-icons">bug_report</span>
+      Diagnostic Information
+    </h3>
+    <div class="diagnostic-details">
+      <div class="diagnostic-row">
+        <span class="label">User UID:</span>
+        <span class="value">{{ diagnosticInfo().uid || 'Not loaded' }}</span>
+      </div>
+      <div class="diagnostic-row">
+        <span class="label">Email:</span>
+        <span class="value">{{ diagnosticInfo().email || 'Not loaded' }}</span>
+      </div>
+      <div class="diagnostic-row">
+        <span class="label">Super Admin Doc Exists:</span>
+        <span class="value" [class.success]="diagnosticInfo().superAdminDocExists" [class.error]="diagnosticInfo().superAdminDocExists === false">
+          {{ diagnosticInfo().superAdminDocExists === null ? 'Checking...' : (diagnosticInfo().superAdminDocExists ? 'YES ✓' : 'NO ✗') }}
+        </span>
+      </div>
+      <div class="diagnostic-row">
+        <span class="label">Is Super Admin:</span>
+        <span class="value" [class.success]="authService.isSuperAdmin()" [class.error]="!authService.isSuperAdmin()">
+          {{ authService.isSuperAdmin() ? 'YES ✓' : 'NO ✗' }}
+        </span>
+      </div>
+      @if (diagnosticInfo().errorDetails) {
+        <div class="diagnostic-row error-row">
+          <span class="label">Last Error:</span>
+          <span class="value error">{{ diagnosticInfo().errorDetails }}</span>
+        </div>
+      }
+    </div>
+    <button type="button" class="btn-small" (click)="runDiagnostics()">
+      <span class="material-icons">refresh</span>
+      Refresh Diagnostics
+    </button>
+  </div>
+
+  <!-- Info Section -->
+  <div class="info-section">
+    <h3>
+      <span class="material-icons">info</span>
+      How It Works
+    </h3>
+    <ul>
+      <li>When maintenance mode is enabled, all users will be redirected to the maintenance page</li>
+      <li>Super admins can still access the site normally to manage settings</li>
+      <li>The custom message will be displayed on the maintenance page</li>
+      <li>Changes take effect immediately across all sessions</li>
+    </ul>
+  </div>
+</div>

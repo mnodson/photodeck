@@ -228,6 +228,76 @@ export class InstagramService {
   }
 
   /**
+   * Create a carousel post on Instagram with multiple images
+   */
+  async createCarouselPost(images: any[], caption: string): Promise<{
+    success: boolean;
+    postId?: string;
+    permalink?: string;
+    error?: string;
+  }> {
+    const tenant = this.tenantService.currentTenant();
+    if (!tenant) {
+      return { success: false, error: 'No tenant found' };
+    }
+
+    if (images.length < 2 || images.length > 10) {
+      return { success: false, error: 'Carousel posts require 2-10 images' };
+    }
+
+    this.loading.set(true);
+    this.error.set(null);
+
+    try {
+      // Upload all data URL images to Firebase Storage first
+      const processedImages = await Promise.all(
+        images.map(async (img) => {
+          let finalImageUrl = img.imageUrl;
+          if (this.isDataUrl(img.imageUrl)) {
+            finalImageUrl = await this.uploadCroppedImage(img.imageUrl);
+          }
+          return {
+            portfolioImageId: img.portfolioImageId,
+            imageUrl: finalImageUrl,
+            originalImageUrl: img.originalImageUrl
+          };
+        })
+      );
+
+      const fn = httpsCallable<
+        {
+          tenantId: string;
+          images: Array<{ portfolioImageId: string; imageUrl: string; originalImageUrl: string }>;
+          caption: string;
+        },
+        { success: boolean; postId: string; permalink: string }
+      >(this.functions, 'instagramCreateCarouselPost');
+
+      const result = await fn({
+        tenantId: tenant.id,
+        images: processedImages,
+        caption,
+      });
+
+      // Reload posts
+      await this.loadPosts();
+
+      return {
+        success: true,
+        postId: result.data.postId,
+        permalink: result.data.permalink,
+      };
+    } catch (err: any) {
+      console.error('Error creating Instagram carousel post:', err);
+      const errorMessage = err.message || 'Failed to create carousel post';
+      this.error.set(errorMessage);
+      return { success: false, error: errorMessage };
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /**
    * Load posts for the current tenant
    */
   async loadPosts(limit = 20): Promise<void> {

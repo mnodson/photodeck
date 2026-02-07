@@ -1,0 +1,126 @@
+<div class="uptime-container">
+  <!-- Hero Section with Stats -->
+  <div class="uptime-hero">
+    <div class="hero-content">
+      <h1 class="gradient-text">System Status</h1>
+      <p class="subtitle">Real-time uptime monitoring and maintenance history</p>
+    </div>
+
+    <!-- Main Uptime Card -->
+    @if (!loading()) {
+      <div class="uptime-card">
+        <div class="uptime-circle" [style.--uptime-color]="getUptimeColor()">
+          <div class="circle-inner">
+            <div class="percentage">{{ stats().uptimePercentage.toFixed(2) }}%</div>
+            <div class="label">Uptime</div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="material-icons stat-icon">event</span>
+            <div class="stat-value">{{ stats().incidentCount }}</div>
+            <div class="stat-label">Total Incidents</div>
+          </div>
+
+          <div class="stat-card">
+            <span class="material-icons stat-icon">timer</span>
+            <div class="stat-value">{{ formatDuration(stats().totalDowntime) }}</div>
+            <div class="stat-label">Total Downtime</div>
+          </div>
+
+          <div class="stat-card">
+            <span class="material-icons stat-icon">speed</span>
+            <div class="stat-value">{{ formatDuration(stats().averageIncidentDuration) }}</div>
+            <div class="stat-label">Avg. Incident Duration</div>
+          </div>
+
+          @if (stats().lastIncident) {
+            <div class="stat-card">
+              <span class="material-icons stat-icon">history</span>
+              <div class="stat-value">{{ formatDate(stats().lastIncident!.timestamp) }}</div>
+              <div class="stat-label">Last Incident</div>
+            </div>
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <p>Loading uptime data...</p>
+      </div>
+    }
+  </div>
+
+  <!-- Timeline Section -->
+  @if (!loading() && events().length > 0) {
+    <div class="timeline-section">
+      <h2 class="section-title">
+        <span class="material-icons">history</span>
+        Maintenance History
+      </h2>
+
+      <div class="timeline">
+        @for (entry of eventsByDate() | keyvalue; track entry.key) {
+          <div class="timeline-date-group">
+            <div class="date-header">
+              <span class="material-icons">calendar_today</span>
+              <span>{{ entry.key }}</span>
+            </div>
+
+            @for (event of entry.value; track event.id; let i = $index) {
+              <div class="timeline-item"
+                   [class.maintenance-start]="event.type === 'enabled'"
+                   [class.maintenance-end]="event.type === 'disabled'"
+                   [class.maintenance-update]="event.type === 'updated'"
+                   [class.session-start]="isSessionStart(event, entry.value)"
+                   [class.session-end]="isSessionEnd(event, entry.value)">
+                <div class="timeline-marker">
+                  <span class="material-icons">{{ getEventIcon(event.type) }}</span>
+                </div>
+
+                <div class="timeline-content">
+                  <div class="timeline-header">
+                    <h3>{{ getEventLabel(event.type) }}</h3>
+                    <span class="timeline-time">{{ formatTime(event.timestamp) }}</span>
+                  </div>
+
+                  @if (event.message) {
+                    <p class="timeline-message">{{ event.message }}</p>
+                  }
+
+                  <div class="timeline-meta">
+                    @if (event.duration) {
+                      <span class="meta-item">
+                        <span class="material-icons">timer</span>
+                        Duration: {{ formatDuration(event.duration) }}
+                      </span>
+                    }
+                    @if (event.activatedBy) {
+                      <span class="meta-item">
+                        <span class="material-icons">person</span>
+                        {{ event.activatedBy }}
+                      </span>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  } @else if (!loading() && events().length === 0) {
+    <div class="empty-state">
+      <span class="material-icons empty-icon">check_circle</span>
+      <h3>No Maintenance History</h3>
+      <p>The system has been running smoothly with no recorded maintenance events.</p>
+    </div>
+  }
+
+  <!-- 90-Day Notice -->
+  <div class="footer-notice">
+    <span class="material-icons">info</span>
+    <p>Showing data from the last 90 days</p>
+  </div>
+</div>

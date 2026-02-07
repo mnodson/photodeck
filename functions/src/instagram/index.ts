@@ -498,6 +498,139 @@ export const instagramCreatePost = onCall(
 );
 
 /**
+ * Create a carousel post on Instagram with multiple images
+ */
+export const instagramCreateCarouselPost = onCall(
+  {
+    secrets: [facebookAppId, facebookAppSecret],
+    enforceAppCheck: false,
+    timeoutSeconds: 120,
+  },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'User must be authenticated');
+    }
+
+    const { tenantId, images, caption } = request.data as {
+      tenantId: string;
+      images: Array<{ portfolioImageId: string; imageUrl: string; originalImageUrl: string }>;
+      caption: string;
+    };
+
+    if (!tenantId || !images || !Array.isArray(images) || images.length < 2) {
+      throw new HttpsError('invalid-argument', 'tenantId and at least 2 images are required');
+    }
+
+    if (images.length > 10) {
+      throw new HttpsError('invalid-argument', 'Maximum 10 images allowed for carousel posts');
+    }
+
+    const userEmail = request.auth.token.email;
+    if (!userEmail) {
+      throw new HttpsError('unauthenticated', 'User email not found');
+    }
+
+    const { valid, tenant, error } = await validateTenantAccess(tenantId, userEmail);
+    if (!valid || !tenant) {
+      throw new HttpsError('permission-denied', error || 'Access denied');
+    }
+
+    // Check subscription tier
+    if (!canUseInstagram(tenant.subscriptionTier || 'basic')) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Instagram integration is only available for Enterprise tier'
+      );
+    }
+
+    try {
+      const instagramService = new InstagramService(
+        facebookAppId.value(),
+        facebookAppSecret.value(),
+        INSTAGRAM_REDIRECT_URI
+      );
+
+      // Get connection
+      const connection = await instagramService.getConnection(tenantId);
+      if (!connection) {
+        throw new HttpsError('failed-precondition', 'Instagram account not connected');
+      }
+
+      // Check if token is expired
+      const tokenExpiry = connection.tokenExpiresAt?.toDate?.();
+      if (tokenExpiry && tokenExpiry < new Date()) {
+        throw new HttpsError('failed-precondition', 'Instagram token expired. Please reconnect.');
+      }
+
+      // Create media containers for each image
+      const mediaContainerIds: string[] = [];
+      for (const image of images) {
+        const containerId = await instagramService.createMediaContainer(
+          connection.instagramUserId,
+          image.imageUrl,
+          '', // No caption for individual items
+          connection.accessToken
+        );
+        mediaContainerIds.push(containerId);
+
+        // Small delay between API calls to avoid rate limiting
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+
+      // Create carousel container
+      const carouselContainerId = await instagramService.createCarouselContainer(
+        connection.instagramUserId,
+        mediaContainerIds,
+        caption || '',
+        connection.accessToken
+      );
+
+      // Wait for carousel to be ready
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+
+      // Publish the carousel
+      const { id: mediaId } = await instagramService.publishMedia(
+        connection.instagramUserId,
+        carouselContainerId,
+        connection.accessToken
+      );
+
+      // Get permalink
+      const { permalink, media_url } = await instagramService.getMediaDetails(mediaId, connection.accessToken);
+
+      // Store post record with carousel data
+      const postId = await instagramService.storePost({
+        id: '',
+        tenantId,
+        instagramMediaId: mediaId,
+        portfolioImageId: images[0].portfolioImageId, // Use first image as primary
+        imageUrl: media_url || images[0].imageUrl,
+        originalImageUrl: images[0].originalImageUrl,
+        portfolioImageIds: images.map(img => img.portfolioImageId),
+        imageUrls: images.map(img => img.imageUrl),
+        originalImageUrls: images.map(img => img.originalImageUrl),
+        isCarousel: true,
+        caption: caption || '',
+        permalink,
+      });
+
+      return {
+        success: true,
+        postId,
+        mediaId,
+        permalink,
+      };
+    } catch (err) {
+      console.error('Error creating Instagram carousel post:', err);
+      throw new HttpsError(
+        'internal',
+        `Failed to create carousel post: ${err instanceof Error ? err.message : 'Unknown error'}`
+      );
+    }
+  }
+);
+
+/**
  * Get Instagram posts for a tenant
  */
 export const instagramGetPosts = onCall(
@@ -653,6 +786,11 @@ export const instagramGetPosts = onCall(
             fallbackImageUrl: fallback,
             originalImageUrl: post.originalImageUrl,
             portfolioImageId: post.portfolioImageId,
+            // Carousel fields
+            isCarousel: post.isCarousel || false,
+            imageUrls: post.imageUrls || undefined,
+            portfolioImageIds: post.portfolioImageIds || undefined,
+            originalImageUrls: post.originalImageUrls || undefined,
             caption: post.caption,
             permalink: post.permalink,
             postedAt: post.postedAt?.toDate?.()?.toISOString(),

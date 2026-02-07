@@ -1962,6 +1962,7 @@ export {
   instagramDisconnect,
   instagramGetConnection,
   instagramCreatePost,
+  instagramCreateCarouselPost,
   instagramGetPosts,
   instagramRefreshPostStats,
   instagramScheduledTokenRefresh,

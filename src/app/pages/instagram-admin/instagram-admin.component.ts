@@ -7,7 +7,7 @@ import { InstagramService } from '../../services/instagram.service';
 import { AnalyticsService } from '../../services/analytics.service';
 import { PortfolioAdminService } from '../../services/portfolio-admin.service';
 import { AdminSubnavComponent } from '../../components/admin-subnav.component';
-import { InstagramPost, HashtagGroup, CropAspectRatio } from '../../models/instagram.model';
+import { InstagramPost, HashtagGroup, CropAspectRatio, CarouselImage } from '../../models/instagram.model';
 
 // Lazy-loaded to avoid blocking main thread
 type CropperType = typeof import('cropperjs').default;
@@ -42,7 +42,13 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
   private CropperClass: CropperType | null = null;
 
   // State signals
+  activeTab = signal<'newPost' | 'recentPosts'>('newPost');
   selectedImage = signal<PortfolioImage | null>(null);
+  selectedImages = signal<PortfolioImage[]>([]);
+  isMultiSelect = signal(false);
+  currentImageIndex = signal(0);
+  carouselImages = signal<CarouselImage[]>([]);
+  previewImageIndex = signal(0); // For carousel preview navigation
   caption = signal('');
   portfolioImages = signal<PortfolioImage[]>([]);
   successMessage = signal<string | null>(null);
@@ -83,6 +89,20 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
   hashtagCount = computed(() => {
     const matches = this.caption().match(/#\w+/g);
     return matches ? matches.length : 0;
+  });
+  hasMixedAspectRatios = computed(() => {
+    const images = this.carouselImages();
+    if (images.length < 2) return false;
+    const firstRatio = images[0]?.aspectRatio;
+    return images.some(img => img.aspectRatio && img.aspectRatio !== firstRatio);
+  });
+  aspectRatioSummary = computed(() => {
+    const images = this.carouselImages();
+    const counts: Record<CropAspectRatio, number> = { square: 0, portrait: 0, landscape: 0, free: 0 };
+    images.forEach(img => {
+      if (img.aspectRatio) counts[img.aspectRatio]++;
+    });
+    return counts;
   });
 
   ngOnInit() {
@@ -133,12 +153,17 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (images) => {
-          this.portfolioImages.set(images.map(img => ({
-            id: img.id || '',
-            url: img.url,
-            thumbnailUrl: img.thumbnailUrl,
-            filename: img.caption || img.filename || 'photo.jpg'
-          })));
+          // Filter out images without IDs and map to PortfolioImage format
+          this.portfolioImages.set(
+            images
+              .filter(img => img.id && img.id.trim().length > 0) // Only include images with valid IDs
+              .map(img => ({
+                id: img.id,
+                url: img.url,
+                thumbnailUrl: img.thumbnailUrl,
+                filename: img.caption || img.filename || 'photo.jpg'
+              }))
+          );
           this.loadingImages.set(false);
         },
         error: (err) => {
@@ -178,13 +203,58 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
     }
   }
 
+  // Multi-select mode methods
+  toggleMultiSelect() {
+    this.isMultiSelect.update(v => !v);
+    if (!this.isMultiSelect()) {
+      this.selectedImages.set([]);
+    }
+  }
+
+  toggleImageSelection(image: PortfolioImage, event: Event) {
+    event.stopPropagation();
+    const current = this.selectedImages();
+    const index = current.findIndex(img => img.id === image.id);
+
+    if (index >= 0) {
+      // Remove if already selected
+      this.selectedImages.set(current.filter(img => img.id !== image.id));
+    } else {
+      // Add if not selected (max 10 images for Instagram carousel)
+      if (current.length < 10) {
+        this.selectedImages.set([...current, image]);
+      }
+    }
+  }
+
+  isImageSelected(image: PortfolioImage): boolean {
+    return this.selectedImages().some(img => img.id === image.id);
+  }
+
+  getSelectionNumber(image: PortfolioImage): number {
+    const index = this.selectedImages().findIndex(img => img.id === image.id);
+    return index >= 0 ? index + 1 : 0;
+  }
+
   // Post modal methods
-  openPostModal(image: PortfolioImage) {
-    this.selectedImage.set(image);
+  openPostModal(image?: PortfolioImage) {
+    // If image provided, single mode; otherwise check if multi-select has images
+    if (image) {
+      this.selectedImage.set(image);
+      this.selectedImages.set([image]);
+    } else if (this.selectedImages().length > 0) {
+      // Multi-select mode
+      this.selectedImage.set(this.selectedImages()[0]);
+    } else {
+      return; // No images selected
+    }
+
     this.caption.set('');
     this.currentStep.set(1);
+    this.currentImageIndex.set(0);
     this.cropAspectRatio.set('square');
     this.cropperReady.set(false);
+    this.carouselImages.set([]);
     this.showPostModal.set(true);
 
     // Initialize cropper after modal renders
@@ -192,11 +262,21 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
     this.cropperInitTimeout = setTimeout(() => this.initCropper(), 100);
   }
 
+  // Open modal for multi-select
+  openMultiPostModal() {
+    if (this.selectedImages().length === 0) return;
+    this.openPostModal();
+  }
+
   closePostModal() {
     this.clearCropperTimeout();
     this.destroyCropper();
     this.showPostModal.set(false);
     this.selectedImage.set(null);
+    this.selectedImages.set([]);
+    this.carouselImages.set([]);
+    this.currentImageIndex.set(0);
+    this.previewImageIndex.set(0);
     this.caption.set('');
     this.currentStep.set(1);
     this.croppedImageUrl.set(null);
@@ -204,6 +284,7 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
     this.uploading.set(false);
     this.uploadProgress.set(0);
     this.uploadComplete.set(false);
+    this.isMultiSelect.set(false);
   }
 
   // Step navigation
@@ -219,23 +300,141 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
 
       if (canvas) {
         const croppedUrl = canvas.toDataURL('image/jpeg', 0.92);
-        this.croppedImageUrl.set(croppedUrl);
+        const currentImage = this.selectedImages()[this.currentImageIndex()];
+
+        // Save this cropped image to carousel
+        const carouselImage: CarouselImage = {
+          portfolioImageId: currentImage.id,
+          imageUrl: croppedUrl,
+          originalImageUrl: currentImage.url,
+          croppedImageUrl: croppedUrl,
+          aspectRatio: this.cropAspectRatio()
+        };
+
+        // Update or add to carousel
+        const carousel = this.carouselImages();
+        const existingIndex = carousel.findIndex(img => img.portfolioImageId === currentImage.id);
+        if (existingIndex >= 0) {
+          carousel[existingIndex] = carouselImage;
+          this.carouselImages.set([...carousel]);
+        } else {
+          this.carouselImages.set([...carousel, carouselImage]);
+        }
+
+        // Check if there are more images to crop
+        if (this.currentImageIndex() < this.selectedImages().length - 1) {
+          // Move to next image
+          this.goToNextImage();
+        } else {
+          // All images cropped, move to caption step
+          this.croppedImageUrl.set(croppedUrl);
+          this.destroyCropper();
+          this.currentStep.set(2);
+        }
       }
+    }
+  }
+
+  // Navigate between images in carousel
+  goToNextImage() {
+    if (this.currentImageIndex() < this.selectedImages().length - 1) {
+      // Save current crop before navigating
+      this.saveCurrentCrop();
 
       this.destroyCropper();
-      this.currentStep.set(2);
+      this.currentImageIndex.update(i => i + 1);
+      this.selectedImage.set(this.selectedImages()[this.currentImageIndex()]);
+      this.cropperReady.set(false);
+
+      // Re-initialize cropper for next image
+      this.clearCropperTimeout();
+      this.cropperInitTimeout = setTimeout(() => this.initCropper(), 100);
+    }
+  }
+
+  goToPreviousImage() {
+    if (this.currentImageIndex() > 0) {
+      // Save current crop before navigating
+      this.saveCurrentCrop();
+
+      this.destroyCropper();
+      this.currentImageIndex.update(i => i - 1);
+      this.selectedImage.set(this.selectedImages()[this.currentImageIndex()]);
+      this.cropperReady.set(false);
+
+      // Re-initialize cropper for previous image
+      this.clearCropperTimeout();
+      this.cropperInitTimeout = setTimeout(() => this.initCropper(), 100);
+    }
+  }
+
+  // Save the current crop to carousel images
+  private saveCurrentCrop() {
+    if (!this.cropper) return;
+
+    const canvas = this.cropper.getCroppedCanvas({
+      maxWidth: 1080,
+      maxHeight: 1350,
+      imageSmoothingEnabled: true,
+      imageSmoothingQuality: 'high',
+    });
+
+    if (canvas) {
+      const croppedUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const currentImage = this.selectedImages()[this.currentImageIndex()];
+
+      const carouselImage: CarouselImage = {
+        portfolioImageId: currentImage.id,
+        imageUrl: croppedUrl,
+        originalImageUrl: currentImage.url,
+        croppedImageUrl: croppedUrl,
+        aspectRatio: this.cropAspectRatio()
+      };
+
+      // Update or add to carousel
+      const carousel = this.carouselImages();
+      const existingIndex = carousel.findIndex(img => img.portfolioImageId === currentImage.id);
+      if (existingIndex >= 0) {
+        carousel[existingIndex] = carouselImage;
+        this.carouselImages.set([...carousel]);
+      } else {
+        this.carouselImages.set([...carousel, carouselImage]);
+      }
     }
   }
 
   goToPreviousStep() {
     if (this.currentStep() === 2) {
       this.currentStep.set(1);
+      this.previewImageIndex.set(0);
       this.croppedImageUrl.set(null);
       this.cropperReady.set(false);
       // Re-initialize cropper when going back
       this.clearCropperTimeout();
       this.cropperInitTimeout = setTimeout(() => this.initCropper(), 100);
     }
+  }
+
+  // Standardize all images to use the same aspect ratio
+  standardizeAspectRatios(targetRatio?: CropAspectRatio) {
+    const ratio = targetRatio || this.carouselImages()[0]?.aspectRatio || 'square';
+
+    // Set the target aspect ratio
+    this.cropAspectRatio.set(ratio);
+
+    // Go back to step 1 and start from the first image
+    this.currentStep.set(1);
+    this.currentImageIndex.set(0);
+    this.selectedImage.set(this.selectedImages()[0]);
+    this.previewImageIndex.set(0);
+
+    // Clear carousel images so they'll be re-cropped
+    this.carouselImages.set([]);
+
+    // Re-initialize cropper with new aspect ratio
+    this.cropperReady.set(false);
+    this.clearCropperTimeout();
+    this.cropperInitTimeout = setTimeout(() => this.initCropper(), 100);
   }
 
   // Cropper methods
@@ -376,6 +575,20 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
     }
   }
 
+  // Preview carousel navigation
+  goToNextPreviewImage() {
+    const images = this.carouselImages();
+    if (this.previewImageIndex() < images.length - 1) {
+      this.previewImageIndex.update(i => i + 1);
+    }
+  }
+
+  goToPreviousPreviewImage() {
+    if (this.previewImageIndex() > 0) {
+      this.previewImageIndex.update(i => i - 1);
+    }
+  }
+
   insertHashtags(group: HashtagGroup) {
     const currentCaption = this.caption();
     const hashtags = group.hashtags.join(' ');
@@ -385,11 +598,8 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
 
   // Post creation
   async createPost() {
-    const image = this.selectedImage();
-    if (!image) return;
-
-    // Use cropped image if available, otherwise fall back to original
-    const imageUrl = this.croppedImageUrl() || image.url;
+    const images = this.carouselImages();
+    if (images.length === 0) return;
 
     // Start upload animation
     this.uploading.set(true);
@@ -407,12 +617,23 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
     }, 150);
 
     try {
-      const result = await this.instagramService.createPost(
-        imageUrl,
-        this.caption(),
-        image.id,
-        image.url // Pass original portfolio image URL as fallback
-      );
+      let result;
+      if (images.length === 1) {
+        // Single image post
+        const image = images[0];
+        result = await this.instagramService.createPost(
+          image.imageUrl,
+          this.caption(),
+          image.portfolioImageId,
+          image.originalImageUrl
+        );
+      } else {
+        // Carousel post with multiple images
+        result = await this.instagramService.createCarouselPost(
+          images,
+          this.caption()
+        );
+      }
 
       clearInterval(progressInterval);
 
@@ -428,6 +649,8 @@ export class InstagramAdminComponent implements OnInit, OnDestroy, AfterViewInit
         this.closePostModal();
         this.analyticsService.trackCustomEvent('instagram_post_created', {
           post_id: result.postId,
+          is_carousel: images.length > 1,
+          image_count: images.length
         });
       } else {
         this.uploading.set(false);

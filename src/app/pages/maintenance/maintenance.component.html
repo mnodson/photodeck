@@ -1,0 +1,76 @@
+<div class="maintenance-container">
+  <!-- We're Back Overlay -->
+  @if (showWeAreBack()) {
+    <div class="we-are-back-overlay">
+      <div class="we-are-back-content">
+        <div class="celebration-icon">
+          <span class="material-icons">celebration</span>
+        </div>
+
+        <h1 class="gradient-text-green">We're Back!</h1>
+
+        <p class="back-message">
+          Maintenance complete. Thank you for your patience!
+        </p>
+
+        <div class="countdown-container">
+          <div class="countdown-circle">
+            <span class="countdown-number">{{ countdown() }}</span>
+          </div>
+          <p class="redirect-text">Redirecting to home page...</p>
+        </div>
+
+        <div class="progress-bar-container">
+          <div class="progress-bar-fill" [style.width.%]="progress()"></div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Floating background icons -->
+  <span class="material-icons floating-icon icon-1">photo_camera</span>
+  <span class="material-icons floating-icon icon-2">collections</span>
+  <span class="material-icons floating-icon icon-3">edit</span>
+  <span class="material-icons floating-icon icon-4">palette</span>
+
+  <!-- Main content -->
+  <div class="maintenance-content">
+    <!-- Hero section -->
+    <div class="hero-section">
+      <div class="icon-container">
+        <span class="material-icons maintenance-icon">construction</span>
+      </div>
+
+      <h1 class="gradient-text">Under Maintenance</h1>
+
+      <p class="message">{{ customMessage() }}</p>
+
+      <div class="business-badge">
+        <span class="material-icons">business</span>
+        <span>{{ businessName() }}</span>
+      </div>
+    </div>
+
+    <!-- Feature cards -->
+    <div class="features-section">
+      <h2>What We're Improving</h2>
+      <div class="features-grid">
+        @for (feature of features; track feature.title; let i = $index) {
+          <div class="feature-card" [style.animation-delay]="(i * 0.1) + 's'">
+            <div class="feature-icon">
+              <span class="material-icons">{{ feature.icon }}</span>
+            </div>
+            <h3>{{ feature.title }}</h3>
+            <p>{{ feature.description }}</p>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Footer message -->
+    <div class="footer-message">
+      <p>Thank you for your patience</p>
+      <div class="pulse-indicator"></div>
+    </div>
+  </div>
+</div>

@@ -15,13 +15,22 @@ export interface InstagramConnection {
 export interface InstagramPost {
   id: string;
   mediaId: string;
+  /** Single image URL (for backward compatibility with single-image posts) */
   imageUrl: string;
+  /** Multiple image URLs for carousel posts */
+  imageUrls?: string[];
   /** Fallback URL from the original portfolio image (Instagram CDN URLs expire) */
   fallbackImageUrl?: string;
   /** Original portfolio image URL stored with the post */
   originalImageUrl?: string;
+  /** Original portfolio image URLs for carousel posts */
+  originalImageUrls?: string[];
   /** Reference to the original portfolio image */
   portfolioImageId?: string;
+  /** References to original portfolio images for carousel posts */
+  portfolioImageIds?: string[];
+  /** True if this is a carousel post with multiple images */
+  isCarousel?: boolean;
   caption: string;
   permalink: string;
   postedAt: string;
@@ -51,6 +60,17 @@ export interface InstagramShareImage {
   url: string;
   filename: string;
   caption?: string;
+}
+
+/**
+ * Image data for carousel posts
+ */
+export interface CarouselImage {
+  portfolioImageId: string;
+  imageUrl: string;
+  originalImageUrl: string;
+  croppedImageUrl?: string;
+  aspectRatio?: CropAspectRatio;
 }
 
 /**

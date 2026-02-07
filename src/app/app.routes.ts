@@ -1,8 +1,9 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { superAdminGuard } from './guards/super-admin.guard';
-import { platformGuard } from './guards/platform.guard';
 import { subscriptionGuard, premiumGuard } from './guards/subscription.guard';
+import { platformGuard, tenantGuard } from './guards/platform.guard';
+import { maintenanceGuard } from './guards/maintenance.guard';
 
 export const routes: Routes = [
   // Platform landing page (only for platform tenant)
@@ -11,6 +12,7 @@ export const routes: Routes = [
     path: '',
     loadComponent: () => import('./pages/platform/platform-landing.component').then(m => m.PlatformLandingComponent),
     canMatch: [platformGuard],
+    canActivate: [maintenanceGuard],
     pathMatch: 'full'
   },
   // Platform privacy policy page
@@ -56,24 +58,36 @@ export const routes: Routes = [
   {
     path: 'home',
     loadComponent: () => import('./pages/page-renderer/page-renderer.component').then(m => m.PageRendererComponent),
+    canActivate: [maintenanceGuard],
     data: { pageSlug: 'home' }
   },
   {
     path: 'about',
     loadComponent: () => import('./pages/page-renderer/page-renderer.component').then(m => m.PageRendererComponent),
+    canActivate: [maintenanceGuard],
     data: { pageSlug: 'about' }
   },
   {
     path: 'gallery',
-    loadComponent: () => import('./pages/gallery/gallery.component').then(m => m.GalleryComponent)
+    loadComponent: () => import('./pages/gallery/gallery.component').then(m => m.GalleryComponent),
+    canActivate: [maintenanceGuard]
   },
   {
     path: 'gallery/shared/:token',
-    loadComponent: () => import('./pages/shared-gallery/shared-gallery.component').then(m => m.SharedGalleryComponent)
+    loadComponent: () => import('./pages/shared-gallery/shared-gallery.component').then(m => m.SharedGalleryComponent),
+    canActivate: [maintenanceGuard]
   },
   {
     path: 'login',
     loadComponent: () => import('./pages/login/login.component').then(m => m.LoginComponent)
+  },
+  {
+    path: 'maintenance',
+    loadComponent: () => import('./pages/maintenance/maintenance.component').then(m => m.MaintenanceComponent)
+  },
+  {
+    path: 'uptime',
+    loadComponent: () => import('./pages/uptime/uptime.component').then(m => m.UptimeComponent)
   },
   // Billing pages - accessible without active subscription (so users can subscribe)
   {
@@ -96,22 +110,22 @@ export const routes: Routes = [
   {
     path: 'gallery-admin',
     loadComponent: () => import('./pages/gallery-admin/gallery-admin.component').then(m => m.GalleryAdminComponent),
-    canActivate: [authGuard, subscriptionGuard]
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
   },
   {
     path: 'billing-admin',
     loadComponent: () => import('./pages/billing-admin/billing-admin.component').then(m => m.BillingAdminComponent),
-    canActivate: [authGuard, subscriptionGuard]
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
   },
   {
     path: 'portfolio-admin',
     loadComponent: () => import('./pages/portfolio-admin/portfolio-admin.component').then(m => m.PortfolioAdminComponent),
-    canActivate: [authGuard, subscriptionGuard]
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
   },
   {
     path: 'message-center',
     loadComponent: () => import('./pages/message-center/message-center').then(m => m.MessageCenterComponent),
-    canActivate: [authGuard, subscriptionGuard]
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
   },
   {
     path: 'promotion-admin',
@@ -126,7 +140,12 @@ export const routes: Routes = [
   {
     path: 'analytics',
     loadComponent: () => import('./pages/analytics/analytics.component').then(m => m.AnalyticsComponent),
-    canActivate: [authGuard, subscriptionGuard]
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
+  },
+  {
+    path: 'analytics-dashboard',
+    loadComponent: () => import('./pages/analytics-dashboard/analytics-dashboard.component').then(m => m.AnalyticsDashboardComponent),
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
   },
   {
     path: 'analytics-pro',
@@ -142,22 +161,22 @@ export const routes: Routes = [
   {
     path: 'tenant-settings',
     loadComponent: () => import('./pages/tenant-settings/tenant-settings.component').then(m => m.TenantSettingsComponent),
-    canActivate: [authGuard, subscriptionGuard]
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
   },
   {
     path: 'page-management',
     loadComponent: () => import('./pages/page-management/page-management.component').then(m => m.PageManagementComponent),
-    canActivate: [authGuard, subscriptionGuard]
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
   },
   {
     path: 'page-editor/:id',
     loadComponent: () => import('./pages/page-editor/page-editor.component').then(m => m.PageEditorComponent),
-    canActivate: [authGuard, subscriptionGuard]
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
   },
   {
     path: 'asset-library',
     loadComponent: () => import('./pages/asset-library/asset-library.component').then(m => m.AssetLibraryComponent),
-    canActivate: [authGuard, subscriptionGuard]
+    canActivate: [authGuard, subscriptionGuard, maintenanceGuard]
   },
 
   // Support Ticket Routes
@@ -180,11 +199,13 @@ export const routes: Routes = [
   {
     path: 'packages',
     loadComponent: () => import('./pages/page-renderer/page-renderer.component').then(m => m.PageRendererComponent),
+    canActivate: [maintenanceGuard],
     data: { pageSlug: 'packages' }
   },
   {
     path: 'contact',
     loadComponent: () => import('./pages/page-renderer/page-renderer.component').then(m => m.PageRendererComponent),
+    canActivate: [maintenanceGuard],
     data: { pageSlug: 'contact' }
   },
 
@@ -221,6 +242,10 @@ export const routes: Routes = [
       {
         path: 'system',
         loadComponent: () => import('./pages/super-admin/system-utils/system-utils.component').then(m => m.SystemUtilsComponent)
+      },  
+      {
+        path: 'maintenance',
+        loadComponent: () => import('./pages/super-admin/maintenance/maintenance.component').then(m => m.SuperAdminMaintenanceComponent)
       }
     ]
   },
@@ -229,7 +254,8 @@ export const routes: Routes = [
   // This allows custom pages with any slug to be rendered
   {
     path: ':slug',
-    loadComponent: () => import('./pages/page-renderer/page-renderer.component').then(m => m.PageRendererComponent)
+    loadComponent: () => import('./pages/page-renderer/page-renderer.component').then(m => m.PageRendererComponent),
+    canActivate: [maintenanceGuard]
   },
 
   // Catch-all redirect - must be last
